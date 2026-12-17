@@ -1,18 +1,18 @@
 {
   "name": "fangjie-launcher",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "description": "unflod bindery launcher (UBL) — 以书架为灵感的 Minecraft 启动器，支持实例、模组、多加载器与正版登录",
   "main": "./out/main/index.js",
   "author": "11ly322 (https://github.com/11ly322)",
   "license": "MIT",
   "private": true,
-  "homepage": "https://github.com/11ly322/fangjie-launcher#readme",
+  "homepage": "https://github.com/11ly322/UBL-launcher#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/11ly322/fangjie-launcher.git"
+    "url": "git+https://github.com/11ly322/UBL-launcher.git"
   },
   "bugs": {
-    "url": "https://github.com/11ly322/fangjie-launcher/issues"
+    "url": "https://github.com/11ly322/UBL-launcher/issues"
   },
   "keywords": [
     "minecraft",

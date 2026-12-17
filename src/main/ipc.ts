@@ -513,7 +513,8 @@ export function registerIpcHandlers(context: IpcContext): void {
     const allowed =
       parsed.protocol === 'https:' &&
       (parsed.hostname === 'github.com' || parsed.hostname === 'api.github.com') &&
-      parsed.pathname.startsWith('/11ly322/fangjie-launcher')
+      (parsed.pathname.startsWith('/11ly322/UBL-launcher') ||
+        parsed.pathname.startsWith('/11ly322/fangjie-launcher'))
     if (!allowed) throw new Error('只允许打开本项目的 GitHub 发布页面')
     await shell.openExternal(parsed.toString())
   })

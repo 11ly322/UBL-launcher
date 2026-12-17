@@ -329,6 +329,7 @@ interface ModalProps {
 }
 
 const ModalStackContext = createContext(0)
+const openModals: string[] = []
 
 export function Modal({
   open,
@@ -342,9 +343,19 @@ export function Modal({
   className
 }: ModalProps): React.JSX.Element | null {
   const titleId = useId()
+  const modalId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const stack = useContext(ModalStackContext)
   const zIndex = 70 + stack
+
+  useEffect(() => {
+    if (!open) return
+    openModals.push(modalId)
+    return () => {
+      const index = openModals.lastIndexOf(modalId)
+      if (index >= 0) openModals.splice(index, 1)
+    }
+  }, [open, modalId])
 
   useEffect(() => {
     if (!open) return
@@ -373,6 +384,7 @@ export function Modal({
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (openModals[openModals.length - 1] !== modalId) return
       if (event.key === 'Escape' && dismissible) {
         event.preventDefault()
         onClose()

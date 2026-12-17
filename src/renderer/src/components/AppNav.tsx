@@ -3,29 +3,29 @@ import {
   Download,
   Gamepad2,
   Home,
-  Loader2,
-  Play,
   Power,
+  Puzzle,
   Settings,
-  Square,
   Users
 } from 'lucide-react'
-import type { Account, InstanceSummary, TaskView } from '../../../shared/types'
+import type { Account, TaskView } from '../../../shared/types'
 import type { PageName } from '../lib/navigation'
 import { BrandMark, PixelAvatar, SkinHead } from './Artwork'
-import { Badge, Button } from './ui'
+import { WindowControls } from './TitleBar'
+import { Badge } from './ui'
 import { classNames } from '../lib/format'
 
 const TABS: Array<{ page: PageName; label: string; icon: React.ReactNode }> = [
   { page: 'home', label: '启动', icon: <Home size={16} /> },
-  { page: 'downloads', label: '下载', icon: <Download size={16} /> },
+  { page: 'instances', label: '实例', icon: <Boxes size={16} /> },
+  { page: 'mods', label: '资源', icon: <Puzzle size={16} /> },
   { page: 'multiplayer', label: '联机', icon: <Users size={16} /> },
   { page: 'settings', label: '设置', icon: <Settings size={16} /> }
 ]
 
-function activeTab(page: PageName): PageName {
-  if (page === 'instance' || page === 'instances') return 'home'
-  if (page === 'mods') return 'downloads'
+function activeTab(page: PageName): PageName | null {
+  if (page === 'instance') return 'instances'
+  if (page === 'downloads') return null
   return page
 }
 
@@ -34,14 +34,7 @@ export function AppNav({
   onNavigate,
   account,
   tasks,
-  activeInstance,
-  running,
-  launching,
-  onLaunch,
-  onOpenActive,
   onAccountClick,
-  onSwitchAccountType,
-  accountType,
   onExit,
   gamepadConnected
 }: {
@@ -49,14 +42,7 @@ export function AppNav({
   onNavigate: (page: PageName) => void
   account: Account
   tasks: TaskView[]
-  activeInstance: InstanceSummary | null
-  running: boolean
-  launching: boolean
-  onLaunch: () => void
-  onOpenActive: () => void
   onAccountClick: () => void
-  onSwitchAccountType: (type: 'microsoft' | 'offline') => void
-  accountType: 'microsoft' | 'offline'
   onExit: () => void
   gamepadConnected?: boolean
 }): React.JSX.Element {
@@ -66,11 +52,8 @@ export function AppNav({
   return (
     <header className="app-nav">
       <button type="button" className="app-nav__brand" onClick={() => onNavigate('home')} aria-label="返回启动页">
-        <BrandMark size={34} />
-        <span className="app-nav__brand-copy">
-          <strong>UBL</strong>
-          <small>unflod bindery launcher</small>
-        </span>
+        <BrandMark size={32} />
+        <strong className="app-nav__brand-name">UBL</strong>
       </button>
 
       <nav className="app-nav__tabs" aria-label="主导航">
@@ -84,77 +67,30 @@ export function AppNav({
           >
             {item.icon}
             <span>{item.label}</span>
-            {item.page === 'downloads' && activeTasks > 0 ? (
-              <Badge tone="accent" className="app-nav__count">
-                {activeTasks}
-              </Badge>
-            ) : null}
           </button>
         ))}
       </nav>
 
       <div className="app-nav__right">
-        <div className="account-mode-switch" role="group" aria-label="登录方式">
-          <button
-            type="button"
-            className={classNames('account-mode-switch__button', accountType === 'microsoft' && 'is-active')}
-            aria-pressed={accountType === 'microsoft'}
-            onClick={() => onSwitchAccountType('microsoft')}
-          >
-            正版
-          </button>
-          <button
-            type="button"
-            className={classNames('account-mode-switch__button', accountType === 'offline' && 'is-active')}
-            aria-pressed={accountType === 'offline'}
-            onClick={() => onSwitchAccountType('offline')}
-          >
-            离线
-          </button>
-        </div>
         <button
           type="button"
-          className="app-nav__version"
-          onClick={onOpenActive}
-          disabled={!activeInstance}
-          title={activeInstance ? `${activeInstance.name} · 版本详情` : '还没有选择版本'}
+          className={classNames('app-nav__tasks', page === 'downloads' && 'is-active')}
+          onClick={() => onNavigate('downloads')}
+          aria-label={activeTasks ? `下载任务，${activeTasks} 个进行中` : '下载任务'}
+          title="下载任务"
         >
-          <Boxes size={15} />
-          <span>
-            <strong>{activeInstance?.name || '未选择版本'}</strong>
-            <small>
-              {activeInstance
-                ? `Minecraft ${activeInstance.mcVersion} · ${
-                    activeInstance.loader === 'vanilla' ? '原版' : activeInstance.loader
-                  }`
-                : '从启动页选择一个版本'}
-            </small>
-          </span>
+          <Download size={16} />
+          {activeTasks > 0 ? (
+            <Badge tone="accent" className="app-nav__count">
+              {activeTasks}
+            </Badge>
+          ) : null}
         </button>
-        <Button
-          variant={running ? 'danger' : 'primary'}
-          size="sm"
-          className="app-nav__launch"
-          disabled={!activeInstance}
-          loading={launching}
-          icon={
-            running ? (
-              <Square size={12} fill="currentColor" />
-            ) : launching ? (
-              <Loader2 size={13} className="spin" />
-            ) : (
-              <Play size={13} fill="currentColor" />
-            )
-          }
-          onClick={onLaunch}
-        >
-          {running ? '结束' : launching ? '启动中' : '启动'}
-        </Button>
         <button type="button" className="app-nav__account" onClick={onAccountClick}>
           {account.type === 'offline' && account.skin?.dataUrl ? (
-            <SkinHead dataUrl={account.skin.dataUrl} size={30} />
+            <SkinHead dataUrl={account.skin.dataUrl} size={28} />
           ) : (
-            <PixelAvatar name={account.name} size={30} />
+            <PixelAvatar name={account.name} size={28} />
           )}
           <span>{account.name}</span>
         </button>
@@ -176,6 +112,7 @@ export function AppNav({
         >
           <Power size={16} />
         </button>
+        <WindowControls />
       </div>
     </header>
   )

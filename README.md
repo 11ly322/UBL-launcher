@@ -4,13 +4,13 @@
 
 [UBL 官网](https://11ly322.github.io/fangjie-launcher/)
 
-[![Release](https://img.shields.io/github/v/release/11ly322/fangjie-launcher?include_prereleases&label=release)](https://github.com/11ly322/fangjie-launcher/releases)
+[![Release](https://img.shields.io/github/v/release/11ly322/UBL-launcher?include_prereleases&label=release)](https://github.com/11ly322/UBL-launcher/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-c4f06a.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-4a7c1f)
 
 unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启动器，使用 Electron + React + TypeScript 构建。以游戏版本为中心组织启动、下载与实例管理：游戏实例、加载器安装、模组搜索下载、正版登录与离线皮肤。以书架和低 bit 像素为视觉主体。
 
-> **0.0.16**：品牌清理。用户可见名称统一为 unflod bindery launcher（UBL），安装器、快捷方式与日志改用 UBL；数据目录、npm 包名、联机与登录标识保持不变。包含 0.0.15 的数据目录恢复修复。
+> **0.0.17**：界面减法。合并双层顶栏与窗口按钮，主导航增加“实例”“资源”入口；首页移除重复的版本列表、快捷入口与运行状态侧栏，只保留当前实例主卡；资源页把来源、排序、分类和高级筛选收进“筛选”面板；空前置依赖不再占据弹窗，退出动作只作用于最上层弹窗。
 >
 > 0.0.8 及更早版本的内置更新器仍有替换缺陷，请手动安装一次 0.0.9 或更新版本；0.0.9 起更新助手改用独立 PowerShell 流程，后续更新会写入安装目录并在完成后自动重启。
 
@@ -18,10 +18,10 @@ unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启�
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/11ly322/fangjie-launcher/releases/tag/v0.0.16) 选择：
+从 [GitHub Releases](https://github.com/11ly322/UBL-launcher/releases/tag/v0.0.17) 选择：
 
-- `UBL-Launcher-0.0.16-Setup.exe`：Windows 安装包，按用户安装，无需管理员权限；会创建开始菜单项并注册卸载信息。
-- `UBL-Portable-0.0.16.zip`：免安装便携版，解压后双击 `UBL.exe`。
+- `UBL-Launcher-0.0.17-Setup.exe`：Windows 安装包，按用户安装，无需管理员权限；会创建开始菜单项并注册卸载信息。
+- `UBL-Portable-0.0.17.zip`：免安装便携版，解压后双击 `UBL.exe`。
 - `SHA256SUMS.txt`：两个发布包的 SHA256 校验和。
 
 系统要求：Windows 10/11 x64。首次创建实例会自动下载对应 Java 运行时；安装版默认安装到 `%LOCALAPPDATA%\Programs\UBL`，卸载不会删除游戏存档和用户数据。数据目录仍为 `%APPDATA%\fangjie-launcher`，这是为了兼容旧版本，不会随产品改名而改变。启动器升级不会丢失旧实例。更新包与安装助手现在只写入安装目录下的 `updates/`，不再写入 `%APPDATA%\fangjie-launcher\updates`；不希望安装程序写卸载注册项时可直接使用便携版。
@@ -32,9 +32,9 @@ unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启�
 | --- | --- |
 | ![首页](docs/home.png) | ![实例库](docs/instances.png) |
 
-| 创建实例 | 模组工坊 |
+| 创建实例 | 资源页 |
 | --- | --- |
-| ![创建实例](docs/create-instance.png) | ![模组工坊](docs/mods.png) |
+| ![创建实例](docs/create-instance.png) | ![资源页](docs/mods.png) |
 
 | 空实例首页 | 手柄焦点 |
 | --- | --- |
@@ -50,14 +50,14 @@ unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启�
 
 ## 当前能力
 
-- **顶部工作台**：启动、下载、联机与设置集中在顶栏；启动页用横向版本列表选择实例，下载中心按内容类型组织入口，实例与模组列表支持自动刷新。
+- **顶部工作台**：启动、实例、资源、联机与设置集中在单层顶栏；首页只保留当前实例主卡与热门模组；下载任务通过顶栏图标查看。
 - **账号切换**：主界面顶栏直接切换正版/离线；切到离线不会退出在线登录或删除已保存的 Microsoft 账号，切回正版即可继续使用原登录。可保存多个 Microsoft 账号并热切换，每个账号的令牌独立加密。
 - **版本隔离**：设置中可选择关闭、隔离可安装 Mod 的版本、隔离非正式版、隔离可安装 Mod 的版本与非正式版或隔离所有版本；只影响新建实例。
 - **全界面手柄**：所有页面与弹窗支持方向键/左摇杆焦点导航、长按连续移动，A 确认，B 返回/关闭，Start 重新聚焦；LB/RB 在当前页切换标签，LT/RT 切换主页面，右摇杆滚动页面或弹窗；聚焦滑杆/下拉时用左右键调整，A 切换取值。文本输入仍需实体键盘。连接手柄后顶栏显示状态；顶栏提供退出启动器。
 - **游戏实例**：为每个世界创建独立目录，存档、模组、配置与日志互不干扰。
 - **多加载器**：原版、Fabric、Quilt、Forge、NeoForge。创建实例时先按所选 Minecraft 版本核验元数据，只展示真正有版本可下载的加载器；也可不建实例、单独把加载器装进共享版本目录。
 - **实例加载器管理**：实例设置中可随时切换或移除模组加载器；切换前会核验该游戏版本可用的加载器，只更新实例的启动版本与加载器记录，不删除存档、配置或模组文件。
-- **模组工坊**：支持 Modrinth 与 CurseForge 两个下载源；按实例加载器与游戏版本过滤，并可进一步筛选游戏版本、加载器与运行环境；游戏版本既可下拉，也可手动输入任意版本；内置离线中英词典，中文搜索词自动转换为英文关键词，结果标题/简介可自动显示中文；提供版本选择、必需前置索引与跳转、介绍页；已安装模组可直接切换版本并替换旧文件；资源包/光影同样支持双源。
+- **资源页（模组工坊）**：支持 Modrinth 与 CurseForge 两个下载源；按实例加载器与游戏版本过滤，并可进一步筛选游戏版本、加载器与运行环境；游戏版本既可下拉，也可手动输入任意版本；内置离线中英词典，中文搜索词自动转换为英文关键词，结果标题/简介可自动显示中文；提供版本选择、必需前置索引与跳转、介绍页；已安装模组可直接切换版本并替换旧文件；资源包/光影同样支持双源。
 - **独立下载**：模组详情可直接“仅下载文件”，不安装到实例；保存到数据目录的 `downloads/mods/`，并进入下载任务列表。
 - **模组更新中心**：批量检查已安装模组的兼容更新，分组展示可更新/已是最新/不可自动更新；支持单个或全部更新、跳过版本、固定版本，更新前自动备份旧 JAR 并支持手动回滚。
 - **世界快照**：手动或启动前自动快照存档、`options.txt`、`config/` 与模组清单；恢复前预览创建/覆盖项并自动生成安全快照；删除实例时可保留并归档快照。
@@ -75,8 +75,8 @@ unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启�
 - **Flight Recorder（P0）**：读取 `logs/flight-recorder.csv`，展示 FPS、1% lows、帧时间折线图并导出 CSV。
 - **界面与主题**：0.0.5 重做为扁平、仿 iOS 的卡片界面，并以书架和低 bit 像素插画作为 UBL 的视觉主体；苔原、深海、余烬三套配色各自支持黑夜与白天模式，切换立即生效并写入本地配置。
 - **可选数据目录**：设置中可把游戏数据迁移到任意空文件夹；完整复制后重启生效，旧目录保留，删除前可自行确认。若已保存的目录所在磁盘离线或不可写，启动器会保留原设置、临时使用默认目录并在主界面提示，磁盘恢复后重启即可继续使用。
-- **实用功能**：实例详情、模组启停/移除、下载中心、资源占用、启动日志、本地 Java 选择、自动 Java 下载。
-- **房间联机**：首页房间快捷卡、房间码自动分段、联机状态/延迟与网络摘要。
+- **实用功能**：实例详情、模组启停/移除、下载任务、资源占用、启动日志、本地 Java 选择、自动 Java 下载。
+- **房间联机**：房间码自动分段、联机状态/延迟与网络摘要。
 
 ## 从源码运行
 
@@ -103,7 +103,7 @@ npm run package
 npm run package:installer
 ```
 
-安装包输出到 `release/UBL-Launcher-0.0.16-Setup.exe`。
+安装包输出到 `release/UBL-Launcher-0.0.17-Setup.exe`。
 
 联机连接器不提交二进制，需先通过 `.github/workflows/connector-build.yml` 构建到 `resources/bin/qomicex-connector-cli.exe`；发布包中已包含该组件。构建脚本会查找 electron-builder 缓存或系统安装的 NSIS 3.x；也可用 `MAKENSIS` 环境变量指定 `makensis.exe`。安装包未做代码签名，Windows SmartScreen 可能提示未知发布者。
 

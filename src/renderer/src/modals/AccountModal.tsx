@@ -65,7 +65,10 @@ export function AccountModal({
       moddedInstances.find((instance) => !boot.account.skin?.appliedInstanceIds.includes(instance.id)) ||
       moddedInstances[0]
     setSkinTarget(nextTarget?.id || '')
-  }, [open, boot.account, moddedInstances, initialTab])
+    // Initialize only when the dialog opens. A background snapshot refresh must
+    // not overwrite a name or tab the user is currently editing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialTab])
 
   const saveOffline = async (): Promise<void> => {
     const cleaned = name.trim()

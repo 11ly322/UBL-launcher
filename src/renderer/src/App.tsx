@@ -13,7 +13,7 @@ import {
   useState
 } from 'react'
 import type { Bootstrap, LogLine, ProjectType, Settings, TaskView } from '../../shared/types'
-import { PAGE_LABELS, type PageName } from './lib/navigation'
+import type { PageName } from './lib/navigation'
 import { applyColorMode, applyTheme } from './lib/theme'
 import {
   LauncherContext,
@@ -23,7 +23,6 @@ import {
   type ToastTone
 } from './state/LauncherContext'
 import { AppNav } from './components/AppNav'
-import { TitleBar } from './components/TitleBar'
 import { BrandMark } from './components/Artwork'
 import { Button, InlineNotice, Modal, Spinner } from './components/ui'
 import { HomePage } from './pages/HomePage'
@@ -295,12 +294,8 @@ export default function App(): React.JSX.Element {
     (delta: -1 | 1) => {
       if (document.querySelector('[role="dialog"]')) return
       const root: PageName =
-        page === 'mods'
-          ? 'downloads'
-          : page === 'instances' || page === 'instance'
-            ? 'home'
-            : page
-      const tabs: PageName[] = ['home', 'downloads', 'multiplayer', 'settings']
+        page === 'instance' ? 'instances' : page === 'downloads' ? 'home' : page
+      const tabs: PageName[] = ['home', 'instances', 'mods', 'multiplayer', 'settings']
       const index = tabs.indexOf(root)
       if (index < 0) return
       navigate(tabs[(index + delta + tabs.length) % tabs.length])
@@ -427,37 +422,6 @@ export default function App(): React.JSX.Element {
     setAccountInitialTab(undefined)
   }, [])
 
-  const switchAccountType = useCallback(
-    async (type: 'microsoft' | 'offline') => {
-      const current = bootRef.current
-      if (!current || current.account.type === type) return
-      const accounts = current.accounts?.length ? current.accounts : [current.account]
-      const target = accounts.find((entry) => entry.type === type)
-      if (target) {
-        const result = await window.fangjie.setActiveAccount(target.uuid)
-        if (!result.ok) {
-          toast(result.error, 'error')
-          return
-        }
-        await refresh()
-        toast(`已切换到${type === 'microsoft' ? '正版账号' : '离线档案'} ${result.value.name}`, 'success')
-        return
-      }
-      if (type === 'offline') {
-        const result = await window.fangjie.updateAccount('Steve')
-        if (!result.ok) {
-          toast(result.error, 'error')
-          return
-        }
-        await refresh()
-        toast('已切换到离线档案 Steve；正版登录状态已保留', 'success')
-        return
-      }
-      openAccount('microsoft')
-    },
-    [openAccount, refresh, toast]
-  )
-
   const exitLauncher = useCallback(async () => {
     const approved = await confirm({
       title: '退出启动器？',
@@ -572,31 +536,15 @@ export default function App(): React.JSX.Element {
     return <BootScreen error={bootError} onRetry={() => void loadBootstrap()} />
   }
 
-  const title =
-    page === 'instance' && activeInstance ? activeInstance.name : PAGE_LABELS[page]
-
   return (
     <LauncherContext.Provider value={contextValue}>
       <div className="app-shell app-shell--topnav">
-        <TitleBar pageLabel={title} />
         <AppNav
           page={page}
           onNavigate={navigate}
           account={boot.account}
           tasks={tasks}
-          activeInstance={activeInstance}
-          running={activeInstance ? running.has(activeInstance.id) : false}
-          launching={activeInstance ? launching.has(activeInstance.id) : false}
-          onLaunch={() => {
-            if (activeInstance) void launch(activeInstance.id)
-          }}
-          onOpenActive={() => {
-            if (activeInstance) openInstance(activeInstance.id)
-            else setPage('home')
-          }}
           onAccountClick={() => openAccount()}
-          onSwitchAccountType={(type) => void switchAccountType(type)}
-          accountType={boot.account.type}
           onExit={() => void exitLauncher()}
           gamepadConnected={gamepad.connected}
         />

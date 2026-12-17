@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowLeft,
   Check,
   Clock3,
   Download,
@@ -8,7 +7,6 @@ import {
   FolderOpen,
   Languages,
   Package,
-  Plus,
   RefreshCw,
   RotateCcw,
   Search,
@@ -67,7 +65,6 @@ export function ModsPage(): React.JSX.Element {
     modsInstanceId,
     modsProjectType,
     setModsInstanceId,
-    navigate,
     openCreateInstance,
     openInstance,
     toast
@@ -150,7 +147,7 @@ export function ModsPage(): React.JSX.Element {
   const translatedQuery = useMemo(() => translateSearchQuery(query), [query])
   const showQueryHint = hasChinese(query) && translatedQuery !== query
   const activeFilterCount =
-    (gameVersion ? 1 : 0) + (loader ? 1 : 0) + (environment ? 1 : 0)
+    (category ? 1 : 0) + (gameVersion ? 1 : 0) + (loader ? 1 : 0) + (environment ? 1 : 0)
   const versionOptions = useMemo(() => {
     const common = ['1.21.1', '1.21', '1.20.6', '1.20.4', '1.20.1', '1.19.2', '1.18.2', '1.16.5', '1.12.2']
     return [...new Set([selectedInstance?.mcVersion, ...common].filter((value): value is string => Boolean(value)))]
@@ -162,6 +159,7 @@ export function ModsPage(): React.JSX.Element {
   }
 
   function resetAdvancedFilters(): void {
+    setCategory('')
     setGameVersion('')
     setLoader('')
     setEnvironment('')
@@ -322,17 +320,8 @@ export function ModsPage(): React.JSX.Element {
     <div className="page page--mods">
       <header className="page-header page-header--mods">
         <div>
-          <div className="eyebrow">MOD WORKSHOP</div>
-          <h1>模组工坊</h1>
-          <p>发现、下载并管理模组。选择实例后，只显示兼容版本，前置依赖会自动补齐。</p>
-        </div>
-        <div className="mods-header-actions">
-          <Button variant="ghost" icon={<ArrowLeft size={16} />} onClick={() => navigate('downloads')}>
-            退出工坊
-          </Button>
-          <Button variant="secondary" icon={<Plus size={16} />} onClick={openCreateInstance}>
-            新建实例
-          </Button>
+          <h1>资源</h1>
+          <p>发现并安装模组、整合包、资源包与光影。选择实例后只显示兼容版本。</p>
         </div>
       </header>
 
@@ -421,36 +410,6 @@ export function ModsPage(): React.JSX.Element {
             />
           </div>
 
-          <Select
-            className="source-select"
-            value={source}
-            onChange={(event) => {
-              const next = event.target.value as ModSource
-              if (next === source) return
-              localStorage.setItem('fangjie.modSource', next)
-              setSource(next)
-              setEnvironment('')
-              setHits([])
-              setOffset(0)
-            }}
-            aria-label="项目下载源"
-          >
-            <option value="modrinth">Modrinth 源</option>
-            <option value="curseforge">CurseForge 源</option>
-          </Select>
-
-          <Select
-            className="sort-select"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as SortMode)}
-            aria-label="排序方式"
-          >
-            <option value="downloads">热门优先</option>
-            <option value="updated">最近更新</option>
-            <option value="newest">最新发布</option>
-            <option value="relevance">相关度</option>
-          </Select>
-
           <button
             type="button"
             className={classNames('advanced-filter-toggle', advancedOpen && 'is-active')}
@@ -458,13 +417,61 @@ export function ModsPage(): React.JSX.Element {
             aria-expanded={advancedOpen}
           >
             <SlidersHorizontal size={16} />
-            详细筛选
+            筛选
             {activeFilterCount ? <span>{activeFilterCount}</span> : null}
           </button>
         </div>
 
         {advancedOpen ? (
           <div className="mods-advanced-panel">
+            <label className="mods-advanced-field">
+              <span>来源</span>
+              <Select
+                value={source}
+                onChange={(event) => {
+                  const next = event.target.value as ModSource
+                  if (next === source) return
+                  localStorage.setItem('fangjie.modSource', next)
+                  setSource(next)
+                  setEnvironment('')
+                  setHits([])
+                  setOffset(0)
+                }}
+                aria-label="项目下载源"
+              >
+                <option value="modrinth">Modrinth</option>
+                <option value="curseforge">CurseForge</option>
+              </Select>
+            </label>
+            <label className="mods-advanced-field">
+              <span>排序</span>
+              <Select
+                value={sort}
+                onChange={(event) => setSort(event.target.value as SortMode)}
+                aria-label="排序方式"
+              >
+                <option value="downloads">热门优先</option>
+                <option value="updated">最近更新</option>
+                <option value="newest">最新发布</option>
+                <option value="relevance">相关度</option>
+              </Select>
+            </label>
+            {projectType === 'mod' ? (
+              <label className="mods-advanced-field">
+                <span>分类</span>
+                <Select
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value)}
+                  aria-label="模组分类"
+                >
+                  {MOD_CATEGORIES.map((item) => (
+                    <option key={item.id || 'all'} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            ) : null}
             <label className="mods-advanced-field">
               <span>游戏版本</span>
               <div className="mods-version-input">
@@ -555,21 +562,6 @@ export function ModsPage(): React.JSX.Element {
           </div>
         ) : null}
 
-        {projectType === 'mod' ? (
-          <div className="category-chips" role="group" aria-label="模组分类">
-          {MOD_CATEGORIES.map((item) => (
-            <button
-              key={item.id || 'all'}
-              type="button"
-              className={classNames('category-chip', category === item.id && 'is-active')}
-              onClick={() => setCategory(item.id)}
-              aria-pressed={category === item.id}
-            >
-              {item.label}
-            </button>
-          ))}
-          </div>
-        ) : null}
       </section>
 
       <div className="mods-result-bar">
@@ -892,7 +884,7 @@ function ModDetailModal({
             <Button
               variant={selectedInstalled ? 'secondary' : 'primary'}
               icon={selectedInstalled ? <Check size={16} /> : <Download size={16} />}
-              disabled={!canInstall || selectedInstalled || installing}
+              disabled={!canInstall || selectedInstalled || installing || detail?.loading}
               loading={installing}
               onClick={() => onInstall(selectedVersion?.id, Boolean(installed) && !selectedInstalled)}
             >
@@ -968,16 +960,14 @@ function ModDetailModal({
             <p className="muted-copy">这个项目还没有提供详细介绍。</p>
           )}
 
-          {projectType !== 'modpack' ? (
+          {projectType !== 'modpack' && dependencies.length ? (
             <div className="mod-dependency-panel">
               <div className="mod-version-panel__header">
                 <div>
-                  <div className="panel__eyebrow">DEPENDENCIES</div>
-                  <h3>前置索引</h3>
+                  <h3>前置依赖</h3>
                 </div>
                 <Badge tone="outline">{dependencies.length} 项</Badge>
               </div>
-            {dependencies.length ? (
               <div className="dependency-list">
                 {dependencies.map((entry) => {
                   const dependency = entry.dependency
@@ -1021,16 +1011,12 @@ function ModDetailModal({
                   )
                 })}
               </div>
-            ) : (
-              <p className="muted-copy">此版本未声明前置依赖。</p>
-            )}
-            <p className="mod-version-panel__hint">必需前置会随安装自动解析并补装；可选与不兼容项需手动判断。</p>
-          </div>
+              <p className="mod-version-panel__hint">必需前置会随安装自动解析并补装；可选与不兼容项需手动判断。</p>
+            </div>
           ) : null}
           <div className="mod-version-panel">
             <div className="mod-version-panel__header">
               <div>
-                <div className="panel__eyebrow">VERSIONS</div>
                 <h3>可用版本</h3>
               </div>
               {selectedInstanceVersion ? (

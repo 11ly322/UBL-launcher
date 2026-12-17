@@ -9,11 +9,11 @@ export type PageName =
 
 export const PAGE_LABELS: Record<PageName, string> = {
   home: '启动',
-  instances: '版本库',
-  instance: '版本设置',
-  mods: '资源下载',
+  instances: '实例',
+  instance: '实例设置',
+  mods: '资源',
   multiplayer: '联机',
-  downloads: '下载中心',
+  downloads: '下载任务',
   settings: '设置'
 }
 

@@ -64,6 +64,9 @@ jobs:
     name: Windows portable build
     needs: connector
     runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -146,3 +149,26 @@ jobs:
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          if ("${{ github.ref_name }}" -ne $tag) {
+            throw "Tag ${{ github.ref_name }} does not match package version $tag"
+          }
+          $notesFile = ".github/release-notes/$tag.md"
+          if (-not (Test-Path -LiteralPath $notesFile)) {
+            throw "Missing release notes: $notesFile"
+          }
+          gh release create $tag `
+            "release/UBL-Portable-$version.zip" `
+            "release/UBL-Launcher-$version-Setup.exe" `
+            "release/SHA256SUMS.txt" `
+            --title "UBL $version" `
+            --notes-file $notesFile `
+            --verify-tag

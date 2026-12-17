@@ -11,7 +11,7 @@ import type {
 import type { RustCoreClient } from './rustCore'
 import { downloadToFile, requestResponse } from './downloadSource'
 
-const DEFAULT_FEED = 'https://api.github.com/repos/11ly322/fangjie-launcher/releases'
+const DEFAULT_FEED = 'https://api.github.com/repos/11ly322/UBL-launcher/releases'
 const USER_AGENT = 'UBL-Updater/0.1'
 
 interface FeedAsset {

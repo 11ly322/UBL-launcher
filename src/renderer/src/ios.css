@@ -1678,3 +1678,228 @@ body {
     padding: 0 8px;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* UI simplification pass                                             */
+/* One top bar, one primary action per screen, fewer micro labels.    */
+/* ------------------------------------------------------------------ */
+
+.eyebrow,
+.panel__eyebrow {
+  display: none;
+}
+
+.app-nav {
+  min-height: 58px;
+  padding: 8px 12px 8px 16px;
+  gap: 14px;
+  -webkit-app-region: drag;
+}
+
+.app-nav button,
+.app-nav a,
+.app-nav input,
+.app-nav select {
+  -webkit-app-region: no-drag;
+}
+
+.app-nav__brand {
+  gap: 8px;
+  padding: 2px 2px;
+}
+
+.app-nav__brand-name {
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.app-nav__tabs {
+  padding: 2px;
+}
+
+.app-nav__tab {
+  height: 32px;
+  padding: 0 11px;
+}
+
+.app-nav__right {
+  gap: 6px;
+}
+
+.app-nav__tasks {
+  position: relative;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.app-nav__tasks:hover,
+.app-nav__tasks.is-active {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.app-nav__tasks .app-nav__count {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+.app-nav__account {
+  border: 0;
+  background: transparent;
+  padding: 2px 7px 2px 2px;
+}
+
+.app-nav__gamepad,
+.app-nav__exit {
+  width: 34px;
+  height: 34px;
+}
+
+.app-nav__window-controls {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  margin-left: 2px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+}
+
+.app-nav__window-controls .window-button {
+  width: 38px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+.welcome {
+  margin-bottom: 18px;
+}
+
+.welcome h1 {
+  margin-bottom: 6px;
+  font-size: 28px;
+}
+
+.welcome h1 span {
+  color: var(--text);
+}
+
+.home-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.hero-play,
+.hero-play--empty {
+  min-height: 0;
+}
+
+.hero-play {
+  border: 1px solid var(--line);
+  background: var(--surface-solid);
+}
+
+.hero-play__content {
+  min-height: 0;
+  max-width: 820px;
+  padding: 30px 34px;
+}
+
+.hero-play h2 {
+  margin-bottom: 10px;
+  font-size: clamp(28px, 3vw, 40px);
+}
+
+.hero-play__meta {
+  margin-top: 12px;
+  color: var(--muted);
+}
+
+.hero-play__actions {
+  margin-top: 18px;
+}
+
+.hero-play__corner {
+  top: 50%;
+  right: 32px;
+  bottom: auto;
+  opacity: 0.9;
+  transform: translateY(-50%) rotate(4deg);
+}
+
+.hero-empty,
+.hero-play--empty .hero-empty {
+  display: block;
+  width: 100%;
+  max-width: 780px;
+  min-height: 0;
+  padding: 30px 34px;
+}
+
+.hero-empty h2,
+.hero-play--empty .hero-empty h2 {
+  font-size: clamp(28px, 3vw, 40px);
+}
+
+.page--mods .page-header--mods {
+  margin-bottom: 16px;
+}
+
+.mods-filter-panel {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.mods-filter-row {
+  flex-wrap: wrap;
+}
+
+.mods-filter-row .search-box--mods {
+  min-width: 220px;
+  flex: 1;
+}
+
+.advanced-filter-toggle {
+  flex-shrink: 0;
+}
+
+.mods-advanced-panel {
+  background: color-mix(in srgb, var(--surface-solid) 55%, transparent);
+}
+
+.mods-result-bar {
+  margin: 16px 0 10px;
+}
+
+.result-count {
+  color: var(--text-soft);
+}
+
+.instance-grid {
+  margin-top: 16px;
+}
+
+.library-toolbar__count {
+  gap: 0;
+}
+
+body:has(.modal-overlay) .toast-viewport {
+  top: 74px;
+  right: 28px;
+  bottom: auto;
+  z-index: 320;
+}
