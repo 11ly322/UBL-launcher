@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { OpenDialogOptions } from 'electron'
-import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { basename, join } from 'node:path'
 import { copyFileSync, existsSync, writeFileSync } from 'node:fs'
 import { migrateDataLocation } from './dataLocation'
 import type {
@@ -11,6 +12,9 @@ import type {
   StartHostInput,
   CoreModListExport,
   CoreUpdateAsset,
+  Instance,
+  ModpackArchiveInfo,
+  ModpackImportRequest,
   UpdateInstanceInput
 } from '../shared/types'
 import type { ModSearchOptions } from '../shared/modSearch'
@@ -62,7 +66,7 @@ import { configureCurseForgeBase } from './curseforge'
 import { applyUpdate, checkForUpdates, downloadUpdate } from './updateManager'
 import { installAsset } from './assets'
 import { downloadStandaloneMod, installStandaloneLoader } from './standalone'
-import { importCurseForgeZip } from './modpackImport'
+import { importModpackArchive, inspectModpackArchive } from './modpackImport'
 import { installOptiFine } from './optifine'
 import { listPlugins, openPluginsFolder } from './plugins'
 import {
@@ -92,6 +96,7 @@ const NETWORK_CHANNELS = new Set([
   'versions:list',
   'instances:create',
   'instances:import-modpack',
+  'modpacks:import-picked',
   'mods:search',
   'mods:project',
   'mods:install',
@@ -127,6 +132,10 @@ function handle<T>(
 
 export function registerIpcHandlers(context: IpcContext): void {
   const { store, tasks, rustCore, getMainWindow } = context
+  const pendingModpacks = new Map<
+    string,
+    { path: string; expiresAt: number; info: ModpackArchiveInfo; createdInstanceId?: string }
+  >()
 
   const notifyChange = (reason: string): void => {
     broadcast('data:changed', reason)
@@ -668,12 +677,137 @@ export function registerIpcHandlers(context: IpcContext): void {
     return result
   })
 
+  handle('modpacks:pick', async () => {
+    const window = getMainWindow()
+    const options: OpenDialogOptions = {
+      title: '选择整合包',
+      filters: [{ name: 'Minecraft 整合包', extensions: ['mrpack', 'zip'] }],
+      properties: ['openFile']
+    }
+    const picked = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options)
+    if (picked.canceled || !picked.filePaths[0]) return null
+    const archivePath = picked.filePaths[0]
+    const info = await inspectModpackArchive(archivePath)
+    const importId = randomUUID()
+    const now = Date.now()
+    for (const [id, pending] of pendingModpacks) {
+      if (pending.expiresAt <= now) pendingModpacks.delete(id)
+    }
+    pendingModpacks.set(importId, {
+      path: archivePath,
+      expiresAt: now + 30 * 60 * 1000,
+      info
+    })
+    return { importId, archiveName: basename(archivePath), info }
+  })
+
+  handle('modpacks:import-picked', async (request: ModpackImportRequest) => {
+    if (!request || typeof request.importId !== 'string' || !request.importId) {
+      throw new Error('缺少整合包导入会话')
+    }
+    const pending = pendingModpacks.get(request.importId)
+    if (!pending || pending.expiresAt <= Date.now()) {
+      if (pending) pendingModpacks.delete(request.importId)
+      throw new Error('整合包导入会话已过期，请重新选择文件')
+    }
+    if (!existsSync(pending.path)) {
+      throw new Error('整合包文件已不存在，请重新选择')
+    }
+    const info = await inspectModpackArchive(pending.path)
+    pending.info = info
+    if (!info.mcVersion) {
+      throw new Error('整合包缺少 Minecraft 版本信息，无法导入')
+    }
+    let target: Instance | undefined
+    let createdInstance = false
+
+    if (typeof request.instanceId === 'string' && request.instanceId) {
+      target = store.getInstance(request.instanceId)
+      if (!target) throw new Error('找不到目标实例')
+      if (isGameRunning(target.id)) {
+        throw new Error('请先结束正在运行的游戏，再导入整合包')
+      }
+      if (
+        tasks
+          .list()
+          .some(
+            (task) =>
+              task.instanceId === target?.id &&
+              (task.status === 'running' || task.status === 'queued')
+          )
+      ) {
+        throw new Error('这个实例还有安装任务在进行，请等待完成后再导入')
+      }
+    } else {
+      if (pending.createdInstanceId) {
+        target = store.getInstance(pending.createdInstanceId)
+        createdInstance = Boolean(target)
+      }
+      if (!target) {
+        if (tasks.isRunning('instance')) {
+          throw new Error('已有实例正在安装，请等待完成后再导入')
+        }
+        const requestedName =
+          typeof request.newInstanceName === 'string' ? request.newInstanceName : ''
+        const name =
+          (requestedName.trim() || info.name).replace(/\s+/g, ' ').slice(0, 32) ||
+          '整合包实例'
+        const started = await startInstanceInstall({
+          store,
+          tasks,
+          input: {
+            name,
+            mcVersion: info.mcVersion,
+            loader: info.loader,
+            memoryMb: store.settings.memoryMb
+          },
+          onChange: notifyChange
+        })
+        await tasks.waitFor(started.taskId)
+        target = store.getInstance(started.instance.id)
+        if (!target) throw new Error('实例安装完成，但没有找到对应的实例记录')
+        pending.createdInstanceId = target.id
+        createdInstance = true
+      }
+    }
+
+    const report = await importModpackArchive({
+      store,
+      instance: target,
+      archivePath: pending.path
+    })
+    pendingModpacks.delete(request.importId)
+    notifyChange('modpack-imported')
+    return {
+      instanceId: target.id,
+      instanceName: target.name,
+      createdInstance,
+      report
+    }
+  })
+
   handle('instances:import-modpack', async (instanceId: string) => {
     const instance = store.getInstance(instanceId)
     if (!instance) throw new Error('找不到这个实例')
+    if (isGameRunning(instanceId)) {
+      throw new Error('请先结束正在运行的游戏，再导入整合包')
+    }
+    if (
+      tasks
+        .list()
+        .some(
+          (task) =>
+            task.instanceId === instanceId &&
+            (task.status === 'running' || task.status === 'queued')
+        )
+    ) {
+      throw new Error('这个实例还有安装任务在进行，请等待完成后再导入')
+    }
     const window = getMainWindow()
     const options = {
-      title: '选择 Modrinth 整合包',
+      title: '选择整合包',
       filters: [{ name: 'Minecraft 整合包', extensions: ['mrpack', 'zip'] }],
       properties: ['openFile' as const]
     }
@@ -682,14 +816,9 @@ export function registerIpcHandlers(context: IpcContext): void {
       : await dialog.showOpenDialog(options)
     if (picked.canceled || !picked.filePaths[0]) return null
     const archivePath = picked.filePaths[0]
-    const report = archivePath.toLowerCase().endsWith('.zip')
-      ? await importCurseForgeZip({ store, instance, archivePath })
-      : await rustCore.request('import_modpack', {
-          instance: toRustInstance(store, instance),
-          archive_path: archivePath
-        })
+    const report = await importModpackArchive({ store, instance, archivePath })
     notifyChange('modpack-imported')
-    return { path: picked.filePaths[0], report }
+    return { path: archivePath, report }
   })
 
   handle('instances:save-template', async (instanceId: string) => {

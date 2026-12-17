@@ -32,6 +32,9 @@ import type {
   ModUpdateReport,
   ModUpdateResult,
   ModVersion,
+  ModpackImportRequest,
+  ModpackImportResult,
+  PickedModpack,
   MultiplayerDiagnostics,
   ProjectType,
   PluginRecord,
@@ -129,6 +132,9 @@ const api: LauncherApi = {
     invoke<string | null>('flight:export', instanceId),
   exportModList: (instanceId: string) =>
     invoke<string | null>('instances:export-mod-list', instanceId),
+  pickModpack: () => invoke<PickedModpack | null>('modpacks:pick'),
+  importPickedModpack: (request: ModpackImportRequest) =>
+    invoke<ModpackImportResult>('modpacks:import-picked', request),
   importModpack: (instanceId: string) =>
     invoke<{ path: string; report: CoreModpackReport } | null>('instances:import-modpack', instanceId),
   installOptiFine: (instanceId: string) =>

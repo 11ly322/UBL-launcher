@@ -609,6 +609,40 @@ export interface CoreModpackReport {
   warnings: string[]
 }
 
+export type ModpackFormat = 'modrinth' | 'curseforge'
+
+export interface ModpackArchiveInfo {
+  format: ModpackFormat
+  name: string
+  version: string
+  mcVersion: string
+  loader: LoaderType
+  loaderVersion?: string
+  fileCount: number
+  overrideCount: number
+  warnings: string[]
+}
+
+export interface PickedModpack {
+  importId: string
+  archiveName: string
+  info: ModpackArchiveInfo
+}
+
+export interface ModpackImportRequest {
+  importId: string
+  /** 安装到已有实例；留空则按整合包信息创建新实例。 */
+  instanceId?: string
+  newInstanceName?: string
+}
+
+export interface ModpackImportResult {
+  instanceId: string
+  instanceName: string
+  createdInstance: boolean
+  report: CoreModpackReport
+}
+
 export interface CoreModListExport {
   instance_id: string
   game_version: string
@@ -696,6 +730,8 @@ export interface LauncherApi {
   flightSeries(instanceId: string): Promise<Result<CoreFlightSeries>>
   exportFlightCsv(instanceId: string): Promise<Result<string | null>>
   exportModList(instanceId: string): Promise<Result<string | null>>
+  pickModpack(): Promise<Result<PickedModpack | null>>
+  importPickedModpack(request: ModpackImportRequest): Promise<Result<ModpackImportResult>>
   importModpack(instanceId: string): Promise<Result<{ path: string; report: CoreModpackReport } | null>>
   installOptiFine(instanceId: string): Promise<Result<OptiFineInstallResult | null>>
   pluginsList(): Promise<Result<PluginRecord[]>>

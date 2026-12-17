@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Boxes, Plus, Search } from 'lucide-react'
+import { Boxes, Package, Plus, Search } from 'lucide-react'
+import type { PickedModpack } from '../../../shared/types'
 import { useLauncher } from '../state/LauncherContext'
 import { InstanceCard } from '../components/InstanceCard'
+import { ImportModpackModal } from '../components/ImportModpackModal'
 import { BlockStack } from '../components/Artwork'
 import { Button, EmptyState, TextInput } from '../components/ui'
 import { classNames } from '../lib/format'
@@ -20,6 +22,8 @@ export function InstancesPage(): React.JSX.Element {
   } = useLauncher()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<LoaderFilter>('all')
+  const [pickedModpack, setPickedModpack] = useState<PickedModpack | null>(null)
+  const [pickingModpack, setPickingModpack] = useState(false)
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase()
@@ -41,6 +45,17 @@ export function InstancesPage(): React.JSX.Element {
     if (!result.ok) toast(result.error, 'error')
   }
 
+  const chooseModpack = async (): Promise<void> => {
+    setPickingModpack(true)
+    const result = await window.fangjie.pickModpack()
+    setPickingModpack(false)
+    if (!result.ok) {
+      toast(result.error, 'error')
+      return
+    }
+    if (result.value) setPickedModpack(result.value)
+  }
+
   return (
     <div className="page page--instances">
       <header className="page-header">
@@ -48,11 +63,21 @@ export function InstancesPage(): React.JSX.Element {
           <h1>实例</h1>
           <p>每个实例都有独立的存档、模组与设置。为不同的冒险保留不同的世界。</p>
         </div>
-        {boot.instances.length ? (
-          <Button variant="primary" icon={<Plus size={16} />} onClick={openCreateInstance}>
-            新建实例
+        <div className="page-header__actions">
+          <Button
+            variant="secondary"
+            icon={<Package size={16} />}
+            loading={pickingModpack}
+            onClick={() => void chooseModpack()}
+          >
+            导入整合包
           </Button>
-        ) : null}
+          {boot.instances.length ? (
+            <Button variant="primary" icon={<Plus size={16} />} onClick={openCreateInstance}>
+              新建实例
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       {boot.instances.length ? (
@@ -152,6 +177,12 @@ export function InstancesPage(): React.JSX.Element {
         />
       )}
 
+      {pickedModpack ? (
+        <ImportModpackModal
+          picked={pickedModpack}
+          onClose={() => setPickedModpack(null)}
+        />
+      ) : null}
     </div>
   )
 }
