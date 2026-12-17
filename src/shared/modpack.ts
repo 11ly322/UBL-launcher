@@ -1,4 +1,4 @@
-import type { LoaderType, ModpackArchiveInfo } from './types'
+import type { LoaderType, ModpackArchiveInfo, ModpackFormat } from './types'
 
 export interface CurseForgeManifestFile {
   projectID?: number
@@ -36,6 +36,7 @@ export interface ModrinthIndex {
 export interface ModpackTargetLike {
   mcVersion: string
   loader: LoaderType
+  format?: ModpackFormat
 }
 
 export interface ModpackInstanceLike {
@@ -52,6 +53,7 @@ export function modpackTargetIncompatibility(
   pack: ModpackTargetLike,
   instance: ModpackInstanceLike
 ): string | null {
+  if (pack.format === 'zip') return null
   if (!pack.mcVersion) return '整合包缺少 Minecraft 版本信息'
   if (pack.mcVersion !== instance.mcVersion) {
     return `需要 Minecraft ${pack.mcVersion}，当前实例是 ${instance.mcVersion}`

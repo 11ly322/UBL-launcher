@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve, sep } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { open, readAllEntries, readEntry } from '@xmcl/unzip'
 import type { Entry } from 'yauzl'
 import type {
@@ -57,9 +57,56 @@ export async function inspectModpackArchive(archivePath: string): Promise<Modpac
       const manifest = await readManifest<CurseForgeManifest>(zip, curseForgeEntry, 'manifest.json')
       return inspectCurseForgeManifest(manifest, overrides)
     }
-    throw new Error('不是受支持的整合包：缺少 modrinth.index.json 或 manifest.json')
+    return inspectGenericZip(entries, archivePath)
   } finally {
     zip.close()
+  }
+}
+
+function zipEntryName(entry: Entry): string {
+  return entry.fileName.replace(/\\/g, '/')
+}
+
+function isJunkZipName(name: string): boolean {
+  return (
+    name.startsWith('__MACOSX/') ||
+    name.includes('/__MACOSX/') ||
+    name === '.DS_Store' ||
+    name.endsWith('/.DS_Store')
+  )
+}
+
+function zipFileNames(entries: Entry[]): string[] {
+  return entries
+    .map(zipEntryName)
+    .filter((name) => Boolean(name) && !name.endsWith('/') && !isJunkZipName(name))
+}
+
+function zipContentPrefix(entries: Entry[]): string {
+  const names = zipFileNames(entries)
+  if (!names.length) return ''
+  if (names.some((name) => !name.includes('/'))) return ''
+  const first = names[0].split('/')[0]
+  if (!first) return ''
+  return names.every((name) => name.split('/')[0] === first) ? `${first}/` : ''
+}
+
+function inspectGenericZip(entries: Entry[], archivePath: string): ModpackArchiveInfo {
+  const prefix = zipContentPrefix(entries)
+  const files = zipFileNames(entries).map((name) =>
+    prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name
+  )
+  return {
+    format: 'zip',
+    name: basename(archivePath).replace(/\.zip$/i, '') || 'ZIP 整合包',
+    version: '本地 ZIP',
+    mcVersion: '',
+    loader: 'vanilla',
+    fileCount: files.length,
+    overrideCount: files.length,
+    warnings: [
+      '普通 ZIP 没有整合包清单，无法自动判断 Minecraft 版本与加载器；请选择已有实例导入。'
+    ]
   }
 }
 
@@ -245,6 +292,57 @@ export async function importCurseForgeZip(options: {
   }
 }
 
+/**
+ * Import a plain ZIP (mods/, config/, resourcepacks/ ...) directly into an
+ * existing instance. This format has no manifest, so no version/loader checks
+ * can be made here; the UI restricts it to explicitly chosen existing targets.
+ */
+export async function importGenericZip(options: {
+  store: LauncherStore
+  instance: Instance
+  archivePath: string
+}): Promise<CoreModpackReport> {
+  const { store, instance, archivePath } = options
+  const zip = await open(archivePath)
+  try {
+    const entries = await readAllEntries(zip)
+    const prefix = zipContentPrefix(entries)
+    const gameDir = store.ensureInstanceFolders(instance)
+    let overrides = 0
+    let skipped = 0
+    const warnings: string[] = []
+    for (const entry of entries) {
+      const name = zipEntryName(entry)
+      if (!name || name.endsWith('/') || isJunkZipName(name)) continue
+      const relative = prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name
+      const destination = archiveDestination(gameDir, relative)
+      if (!destination) {
+        warnings.push('已跳过越界路径：' + entry.fileName)
+        skipped += 1
+        continue
+      }
+      if (relative.startsWith('saves/') && existsSync(destination)) {
+        warnings.push('已跳过已存在的存档：' + relative)
+        skipped += 1
+        continue
+      }
+      mkdirSync(dirname(destination), { recursive: true })
+      writeFileSync(destination, await readEntry(zip, entry))
+      overrides += 1
+    }
+    return {
+      name: basename(archivePath).replace(/\.zip$/i, '') || 'ZIP 整合包',
+      version: '本地 ZIP',
+      downloaded: 0,
+      overrides,
+      skipped,
+      warnings
+    }
+  } finally {
+    zip.close()
+  }
+}
+
 /** Inspect an archive, verify the target and dispatch to the right importer. */
 export async function importModpackArchive(options: {
   store: LauncherStore
@@ -253,6 +351,7 @@ export async function importModpackArchive(options: {
 }): Promise<CoreModpackReport> {
   const info = await inspectModpackArchive(options.archivePath)
   ensureCompatible(info, options.instance)
+  if (info.format === 'zip') return importGenericZip(options)
   return info.format === 'modrinth'
     ? importModrinthMrpack(options)
     : importCurseForgeZip(options)

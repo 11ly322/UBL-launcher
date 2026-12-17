@@ -717,7 +717,13 @@ export function registerIpcHandlers(context: IpcContext): void {
     }
     const info = await inspectModpackArchive(pending.path)
     pending.info = info
-    if (!info.mcVersion) {
+    if (
+      info.format === 'zip' &&
+      !(typeof request.instanceId === 'string' && request.instanceId)
+    ) {
+      throw new Error('普通 ZIP 没有版本清单，请选择已有实例导入')
+    }
+    if (info.format !== 'zip' && !info.mcVersion) {
       throw new Error('整合包缺少 Minecraft 版本信息，无法导入')
     }
     let target: Instance | undefined

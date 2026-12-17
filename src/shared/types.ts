@@ -609,7 +609,7 @@ export interface CoreModpackReport {
   warnings: string[]
 }
 
-export type ModpackFormat = 'modrinth' | 'curseforge'
+export type ModpackFormat = 'modrinth' | 'curseforge' | 'zip'
 
 export interface ModpackArchiveInfo {
   format: ModpackFormat

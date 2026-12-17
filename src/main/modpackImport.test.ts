@@ -9,7 +9,7 @@ import { pipeline } from 'node:stream/promises'
 
 vi.mock('electron', () => ({
   app: {
-    getVersion: () => '0.0.17',
+    getVersion: () => '0.0.18',
     getPath: () => join(tmpdir(), 'ubl-modpack-import-test')
   },
   safeStorage: {
@@ -63,6 +63,19 @@ async function makeArchive(directory: string, index: unknown, overrides?: Buffer
     zip.addBuffer(overrides, 'overrides/config/example.txt')
     zip.addBuffer(Buffer.from('client'), 'client-overrides/config/client.txt')
   }
+  zip.end()
+  await pipeline(zip.outputStream as never, createWriteStream(archive))
+  return archive
+}
+
+async function makeZip(
+  directory: string,
+  fileName: string,
+  files: Record<string, Buffer>
+): Promise<string> {
+  const archive = join(directory, fileName)
+  const zip = new yazl.ZipFile()
+  for (const [name, content] of Object.entries(files)) zip.addBuffer(content, name)
   zip.end()
   await pipeline(zip.outputStream as never, createWriteStream(archive))
   return archive
@@ -124,6 +137,47 @@ describe('Modrinth modpack import', () => {
     expect(readFileSync(join(gameDir, 'config', 'example.txt'), 'utf8')).toBe('override')
     expect(readFileSync(join(gameDir, 'config', 'client.txt'), 'utf8')).toBe('client')
     expect(existsSync(join(gameDir, 'mods', 'example.jar'))).toBe(true)
+  })
+
+  it('imports a plain ZIP and strips a single wrapper folder', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'ubl-modpack-import-'))
+    homes.push(home)
+    process.env.FJ_HOME = home
+    const store = new LauncherStore()
+    const instance = store.createInstanceRecord({
+      name: 'ZIP target',
+      mcVersion: '1.21.1',
+      loader: 'neoforge',
+      versionId: '1.21.1',
+      accent: '#b8e85c',
+      icon: 'trees',
+      memoryMb: 4096
+    })
+    store.ensureInstanceFolders(instance)
+    const archive = await makeZip(home, 'plain-pack.zip', {
+      'MyPack/mods/example.jar': Buffer.from('jar'),
+      'MyPack/config/example.txt': Buffer.from('config'),
+      'MyPack/options.txt': Buffer.from('fov:1\n')
+    })
+
+    const info = await inspectModpackArchive(archive)
+    expect(info).toMatchObject({
+      format: 'zip',
+      name: 'plain-pack',
+      mcVersion: '',
+      loader: 'vanilla',
+      fileCount: 3,
+      overrideCount: 3
+    })
+    expect(info.warnings.join('')).toContain('普通 ZIP')
+
+    const report = await importModpackArchive({ store, instance, archivePath: archive })
+    expect(report).toMatchObject({ downloaded: 0, overrides: 3, skipped: 0 })
+    const gameDir = store.instanceGamePath(instance)
+    expect(readFileSync(join(gameDir, 'mods', 'example.jar'), 'utf8')).toBe('jar')
+    expect(readFileSync(join(gameDir, 'config', 'example.txt'), 'utf8')).toBe('config')
+    expect(readFileSync(join(gameDir, 'options.txt'), 'utf8')).toBe('fov:1\n')
+    expect(existsSync(join(gameDir, 'MyPack'))).toBe(false)
   })
 
   it('rejects a pack for a different Minecraft version', async () => {

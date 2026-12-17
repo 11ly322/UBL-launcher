@@ -62,7 +62,7 @@ unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启�
 - **模组更新中心**：批量检查已安装模组的兼容更新，分组展示可更新/已是最新/不可自动更新；支持单个或全部更新、跳过版本、固定版本，更新前自动备份旧 JAR 并支持手动回滚。
 - **世界快照**：手动或启动前自动快照存档、`options.txt`、`config/` 与模组清单；恢复前预览创建/覆盖项并自动生成安全快照；删除实例时可保留并归档快照。
 - **性能基础**：每实例模组索引、首屏快照瘦身与按需详情加载、Modrinth/CurseForge 磁盘缓存、Java 检测缓存、下载任务事件合并。
-- **整合包**：在实例页点击“导入整合包”，选择 `.mrpack` 或 CurseForge `.zip`；可导入到版本与加载器匹配的已有实例，也可按整合包清单创建新实例。导入前展示版本、加载器、文件数与覆盖文件数，导入时支持 `overrides/` 与 `client-overrides/`；导出模组列表。
+- **整合包**：在实例页点击“导入整合包”，选择 `.mrpack`、CurseForge `.zip` 或普通 ZIP；普通 ZIP 直接解压 `mods/`、`config/` 等目录到所选已有实例。清单格式可导入到版本与加载器匹配的已有实例，也可按整合包清单创建新实例。导入前展示版本、加载器、文件数与覆盖文件数，导入时支持 `overrides/` 与 `client-overrides/`；导出模组列表。
 - **OptiFine**：选择官方 installer，无窗口调用本地安装接口并绑定生成的 profile。
 - **网络设置**：HTTP(S) 代理、Modrinth/CurseForge API 基址；所有主进程 native fetch 走统一 seam。
 - **插件与离线**：本地 manifest 校验、版本/权限展示；全局离线开关。
@@ -159,7 +159,7 @@ npm run package:installer
 - 仅面向 Windows，尚未适配 macOS/Linux。
 - 正版登录的“完成授权并在线启动”未使用真实 Microsoft 账号做端到端测试；请使用自己的账号验证。未成年人 Xbox 家庭组账号需要成年人授权。
 - 本地皮肤只在自己客户端显示，其他玩家看不到离线皮肤；仅支持经典（wide）模型。实际皮肤显示效果取决于 CustomSkinLoader 与游戏版本。
-- 整合包支持 `.mrpack` 与 CurseForge `.zip` 导入，导入前会检查 Minecraft 版本与加载器，并支持 `overrides/` 与 `client-overrides/`；复杂整合包/真实文件下载仍需更多回归；CurseForge 私有项目 API Key 未实现。
+- 整合包支持 `.mrpack`、CurseForge `.zip` 与普通 ZIP 导入。普通 ZIP 没有版本清单，无法自动判断 Minecraft 版本/加载器，只能选择已有实例直接解压；复杂整合包/真实文件下载仍需更多回归；CurseForge 私有项目 API Key 未实现。
 - 资源包/光影已支持 Modrinth 与 CurseForge 搜索；OptiFine 需要用户提供官方 installer 和本机 Java，启动器调用其本地安装接口，无需在窗口中点击。
 - 皮肤 3D 预览未实现。
 - 网络设置已支持代理和 Modrinth/CurseForge 基址，但 Mojang/Java/Microsoft 等全部路径尚未迁移到统一下载源。

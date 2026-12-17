@@ -16,13 +16,17 @@ export function ImportModpackModal({
 }): React.JSX.Element {
   const { boot, refresh, openInstance, toast } = useLauncher()
   const info = picked.info
+  const isGenericZip = info.format === 'zip'
+  const canCreateNew = !isGenericZip
   const compatible = useMemo(
     () =>
-      boot.instances.filter((instance) => !modpackTargetIncompatibility(info, instance)),
-    [boot.instances, info]
+      boot.instances.filter((instance) =>
+        isGenericZip ? true : !modpackTargetIncompatibility(info, instance)
+      ),
+    [boot.instances, info, isGenericZip]
   )
   const [targetMode, setTargetMode] = useState<'existing' | 'new'>(
-    compatible.length ? 'existing' : 'new'
+    isGenericZip || compatible.length ? 'existing' : 'new'
   )
   const [targetId, setTargetId] = useState(compatible[0]?.id || '')
   const [newName, setNewName] = useState(info.name)
@@ -37,6 +41,10 @@ export function ImportModpackModal({
       return
     }
     const name = newName.trim()
+    if (targetMode === 'new' && !canCreateNew) {
+      setError('普通 ZIP 没有版本清单，请选择已有实例导入')
+      return
+    }
     if (targetMode === 'new' && !name) {
       setError('请给新实例起个名字')
       return
@@ -88,7 +96,17 @@ export function ImportModpackModal({
             <Button variant="ghost" onClick={onClose} disabled={busy}>
               取消
             </Button>
-            <Button variant="primary" loading={busy} disabled={busy} onClick={() => void startImport()}>
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={
+                busy ||
+                (targetMode === 'existing'
+                  ? !compatible.some((instance) => instance.id === targetId)
+                  : !canCreateNew || !newName.trim())
+              }
+              onClick={() => void startImport()}
+            >
               开始导入
             </Button>
           </>
@@ -107,13 +125,14 @@ export function ImportModpackModal({
           </div>
           <div>
             <span>Minecraft</span>
-            <strong>{info.mcVersion || '未知'}</strong>
+            <strong>{isGenericZip ? '由目标实例决定' : info.mcVersion || '未知'}</strong>
           </div>
           <div>
             <span>加载器</span>
             <strong>
-              {LOADER_LABEL[info.loader] || info.loader}
-              {info.loaderVersion ? ` ${info.loaderVersion}` : ''}
+              {isGenericZip
+                ? '不校验'
+                : `${LOADER_LABEL[info.loader] || info.loader}${info.loaderVersion ? ` ${info.loaderVersion}` : ''}`}
             </strong>
           </div>
           <div>
@@ -121,7 +140,7 @@ export function ImportModpackModal({
             <strong>{info.fileCount} 个</strong>
           </div>
           <div>
-            <span>覆盖文件</span>
+            <span>{isGenericZip ? '解压文件' : '覆盖文件'}</span>
             <strong>{info.overrideCount} 个</strong>
           </div>
         </div>
@@ -140,8 +159,9 @@ export function ImportModpackModal({
             <div>
               <strong>导入完成</strong>
               <p>
-                已安装到「{result.instanceName}」：下载 {result.report.downloaded} 个文件，
-                覆盖 {result.report.overrides} 个文件
+                {isGenericZip
+                  ? `已安装到「${result.instanceName}」：解压 ${result.report.overrides} 个文件`
+                  : `已安装到「${result.instanceName}」：下载 ${result.report.downloaded} 个文件，覆盖 ${result.report.overrides} 个文件`}
                 {result.report.skipped ? `，跳过 ${result.report.skipped} 个` : ''}。
               </p>
               {result.report.warnings.length ? (
@@ -174,9 +194,13 @@ export function ImportModpackModal({
                 <span className="import-pack__target-body">
                   <strong>已有实例</strong>
                   <small>
-                    {compatible.length
-                      ? `找到 ${compatible.length} 个版本和加载器都匹配的实例`
-                      : '没有版本和加载器同时匹配的实例'}
+                    {isGenericZip
+                      ? compatible.length
+                        ? 'ZIP 不包含版本清单，将直接解压到所选实例'
+                        : '请先在实例页创建一个实例'
+                      : compatible.length
+                        ? `找到 ${compatible.length} 个版本和加载器都匹配的实例`
+                        : '没有版本和加载器同时匹配的实例'}
                   </small>
                 </span>
                 <Badge tone="outline">{compatible.length} 个</Badge>
@@ -196,32 +220,41 @@ export function ImportModpackModal({
                 </Select>
               ) : null}
 
-              <label
-                className={classNames(
-                  'import-pack__target',
-                  targetMode === 'new' && 'is-active'
-                )}
-              >
-                <input
-                  type="radio"
-                  name="import-target"
-                  checked={targetMode === 'new'}
-                  disabled={busy}
-                  onChange={() => setTargetMode('new')}
-                />
-                <span className="import-pack__target-body">
-                  <strong>创建新实例</strong>
-                  <small>自动准备 Minecraft {info.mcVersion}、加载器与 Java，再导入文件</small>
-                </span>
-              </label>
-              {targetMode === 'new' ? (
-                <TextInput
-                  value={newName}
-                  maxLength={32}
-                  placeholder="新实例名称"
-                  aria-label="新实例名称"
-                  onChange={(event) => setNewName(event.target.value)}
-                />
+              {canCreateNew ? (
+                <>
+                  <label
+                    className={classNames(
+                      'import-pack__target',
+                      targetMode === 'new' && 'is-active'
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="import-target"
+                      checked={targetMode === 'new'}
+                      disabled={busy}
+                      onChange={() => setTargetMode('new')}
+                    />
+                    <span className="import-pack__target-body">
+                      <strong>创建新实例</strong>
+                      <small>自动准备 Minecraft {info.mcVersion}、加载器与 Java，再导入文件</small>
+                    </span>
+                  </label>
+                  {targetMode === 'new' ? (
+                    <TextInput
+                      value={newName}
+                      maxLength={32}
+                      placeholder="新实例名称"
+                      aria-label="新实例名称"
+                      onChange={(event) => setNewName(event.target.value)}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              {isGenericZip && !compatible.length ? (
+                <InlineNotice tone="warn" title="没有可导入的实例">
+                  请先在实例页创建一个实例，再回来导入这个 ZIP。
+                </InlineNotice>
               ) : null}
             </div>
 
@@ -229,7 +262,9 @@ export function ImportModpackModal({
               <InlineNotice tone="info" title="正在导入">
                 {targetMode === 'new'
                   ? '正在准备游戏、加载器与 Java，完成后会继续导入整合包文件；首次安装可能较慢。'
-                  : '正在下载整合包文件并写入实例。'}
+                  : isGenericZip
+                    ? '正在解压 ZIP 文件并写入实例。'
+                    : '正在下载整合包文件并写入实例。'}
               </InlineNotice>
             ) : null}
             {error ? <InlineNotice tone="danger" title="导入失败">{error}</InlineNotice> : null}

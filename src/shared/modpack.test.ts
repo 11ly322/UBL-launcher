@@ -37,4 +37,13 @@ describe('modpack target compatibility', () => {
       )
     ).toBeNull()
   })
+
+  it('does not version-check a plain ZIP without a manifest', () => {
+    expect(
+      modpackTargetIncompatibility(
+        { mcVersion: '', loader: 'vanilla', format: 'zip' },
+        { mcVersion: '1.21.1', loader: 'neoforge' }
+      )
+    ).toBeNull()
+  })
 })
