@@ -19,6 +19,25 @@ import {
   type ModrinthIndex
 } from '../shared/modpack'
 
+const MODPACK_DOWNLOAD_CONCURRENCY = 6
+
+async function mapLimit<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>
+): Promise<void> {
+  let next = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next
+      next += 1
+      if (index >= items.length) return
+      await worker(items[index])
+    }
+  })
+  await Promise.all(workers)
+}
+
 function countOverrides(entries: Entry[]): number {
   return entries.filter((entry) => {
     const name = entry.fileName.replace(/\\/g, '/')
@@ -184,6 +203,14 @@ export async function importModrinthMrpack(options: {
     let downloaded = 0
     let skipped = 0
     const warnings: string[] = []
+    const tasks: Array<{
+      path: string
+      destination: string
+      url: string
+      expectedSha1?: string
+      expectedSize?: number
+    }> = []
+    const planned = new Set<string>()
     for (const file of index.files || []) {
       if (!file || file.env?.client === 'unsupported') continue
       if (!file.path || !Array.isArray(file.urls) || !file.urls[0]) {
@@ -195,27 +222,37 @@ export async function importModrinthMrpack(options: {
         warnings.push('已跳过越界的整合包路径：' + file.path)
         continue
       }
-      if (existsSync(destination)) {
+      if (existsSync(destination) || planned.has(destination)) {
         skipped += 1
         continue
       }
+      planned.add(destination)
       mkdirSync(dirname(destination), { recursive: true })
+      tasks.push({
+        path: file.path,
+        destination,
+        url: file.urls[0],
+        expectedSha1: file.hashes?.sha1,
+        expectedSize: file.fileSize || undefined
+      })
+    }
+    await mapLimit(tasks, MODPACK_DOWNLOAD_CONCURRENCY, async (task) => {
       try {
         await downloadFile({
-          url: file.urls[0],
-          destination,
-          expectedSha1: file.hashes?.sha1,
-          expectedSize: file.fileSize || undefined,
+          url: task.url,
+          destination: task.destination,
+          expectedSha1: task.expectedSha1,
+          expectedSize: task.expectedSize,
           signal: new AbortController().signal,
           onChunk: () => undefined
         })
         downloaded += 1
       } catch (error) {
         warnings.push(
-          (file.path || '文件') + ': ' + (error instanceof Error ? error.message : String(error))
+          (task.path || '文件') + ': ' + (error instanceof Error ? error.message : String(error))
         )
       }
-    }
+    })
     const overrides = await applyOverrides(zip, entries, gameDir, warnings)
     return {
       name: info.name,
@@ -251,35 +288,41 @@ export async function importCurseForgeZip(options: {
     let downloaded = 0
     let skipped = 0
     const warnings: string[] = []
-    for (const item of manifest.files || []) {
-      if (!item.projectID || !item.fileID) continue
-      if (item.required === false) {
-        skipped += 1
-        continue
-      }
-      try {
-        const file = await getCurseForgeFile(item.projectID, item.fileID)
-        const destination = join(modsDir, safeFileName(file.fileName))
-        if (existsSync(destination)) {
-          skipped += 1
-          continue
-        }
-        await downloadFile({
-          url: file.url,
-          destination,
-          expectedSha1: file.sha1,
-          expectedSize: file.size || undefined,
-          signal: new AbortController().signal,
-          onChunk: () => undefined
-        })
-        downloaded += 1
-      } catch (error) {
-        warnings.push(
-          'project ' + item.projectID + '/' + item.fileID + ': ' +
-          (error instanceof Error ? error.message : String(error))
-        )
-      }
+    const items = (manifest.files || []).filter((item) => item.projectID && item.fileID)
+    for (const item of items) {
+      if (item.required === false) skipped += 1
     }
+    const planned = new Set<string>()
+    await mapLimit(
+      items.filter((item) => item.required !== false),
+      MODPACK_DOWNLOAD_CONCURRENCY,
+      async (item) => {
+        try {
+          if (!item.projectID || !item.fileID) return
+          const file = await getCurseForgeFile(item.projectID, item.fileID)
+          const destination = join(modsDir, safeFileName(file.fileName))
+          if (existsSync(destination) || planned.has(destination)) {
+            skipped += 1
+            return
+          }
+          planned.add(destination)
+          await downloadFile({
+            url: file.url,
+            destination,
+            expectedSha1: file.sha1,
+            expectedSize: file.size || undefined,
+            signal: new AbortController().signal,
+            onChunk: () => undefined
+          })
+          downloaded += 1
+        } catch (error) {
+          warnings.push(
+            'project ' + item.projectID + '/' + item.fileID + ': ' +
+            (error instanceof Error ? error.message : String(error))
+          )
+        }
+      }
+    )
     const overrides = await applyOverrides(zip, entries, gameDir, warnings)
     return {
       name: info.name,

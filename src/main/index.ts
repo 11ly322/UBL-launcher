@@ -146,7 +146,7 @@ app.whenReady().then(() => {
     // 保留旧 AppUserModelID：任务栏固定项与通知身份依赖它，不能随显示名修改。
     app.setAppUserModelId('com.fangjie.launcher')
     Menu.setApplicationMenu(null)
-    installDownloadConcurrencyLimit(20)
+    installDownloadConcurrencyLimit(48)
 
     store = new LauncherStore()
     configureNetworkConcurrency(store.settings.downloadConcurrency)

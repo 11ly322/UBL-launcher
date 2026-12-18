@@ -16,7 +16,7 @@ let installed = false
  * Electron. Run them in bounded batches instead while keeping the task tree
  * progress callbacks intact.
  */
-export function installDownloadConcurrencyLimit(concurrency = 20): void {
+export function installDownloadConcurrencyLimit(concurrency = 48): void {
   if (installed) return
   installed = true
 

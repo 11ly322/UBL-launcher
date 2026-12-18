@@ -28,8 +28,8 @@ export interface JsonRequest {
 
 type ElectronNet = typeof import('electron').net
 
-const SEGMENT_THRESHOLD = 4 * 1024 * 1024
-const SEGMENT_CONCURRENCY = 4
+const SEGMENT_THRESHOLD = 2 * 1024 * 1024
+const SEGMENT_CONCURRENCY = 16
 const SEGMENT_RETRIES = 2
 
 /**

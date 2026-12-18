@@ -18,7 +18,7 @@ setDefaultResultOrder('ipv4first')
  */
 function createAgent(): Dispatcher {
   return new Agent({
-    connections: 32,
+    connections: 64,
     connect: { timeout: 20_000, family: 4 },
     headersTimeout: 30_000,
     bodyTimeout: 60_000,
@@ -33,7 +33,7 @@ const dispatcher = createAgent()
 // select an IPv6 route that stalls on some regional CDNs.
 setGlobalDispatcher(
   new Agent({
-    connections: 24,
+    connections: 64,
     connect: { timeout: 20_000, family: 4 },
     headersTimeout: 30_000,
     bodyTimeout: 120_000,
@@ -64,7 +64,7 @@ export const xmclDownloadAgent = {
     computeRanges(total: number) {
       return computeDownloadRanges(total, {
         threshold: 2 * 1024 * 1024,
-        concurrency: 4
+        concurrency: 16
       })
     }
   }
