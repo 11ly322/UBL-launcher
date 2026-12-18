@@ -555,6 +555,7 @@ async function installModInBackground(options: {
       url: file.url,
       destination,
       expectedSha1: file.hashes.sha1,
+      expectedSize: file.size || undefined,
       signal: controller.signal,
       onChunk: (bytes) => {
         downloadedBytes += bytes
@@ -636,6 +637,7 @@ export async function downloadFile(options: {
   url: string
   destination: string
   expectedSha1?: string
+  expectedSize?: number
   signal: AbortSignal
   onChunk: (bytes: number) => void
 }): Promise<void> {
@@ -643,6 +645,7 @@ export async function downloadFile(options: {
     url: options.url,
     destination: options.destination,
     expectedSha1: options.expectedSha1,
+    expectedSize: options.expectedSize,
     signal: options.signal,
     headers: { 'User-Agent': USER_AGENT },
     onChunk: options.onChunk

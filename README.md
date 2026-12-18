@@ -10,7 +10,7 @@
 
 unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启动器，使用 Electron + React + TypeScript 构建。以游戏版本为中心组织启动、下载与实例管理：游戏实例、加载器安装、模组搜索下载、正版登录与离线皮肤。以书架和低 bit 像素为视觉主体。
 
-> **0.0.18**：整合包导入。实例页可导入 `.mrpack` 或 CurseForge `.zip`：导入前查看整合包版本、Minecraft 版本、加载器、文件数与覆盖文件数；可安装到兼容的已有实例，也可按清单自动创建新实例并导入。包含 0.0.17 的界面减法改动。
+> **0.0.19**：多连接下载优化。大文件按 HTTP Range 并行分段下载，游戏资源和模组下载不再只靠单条连接；服务器不支持 Range 或分段失败时自动回退单流。包含 0.0.18 的整合包导入与 0.0.17 的界面减法改动。
 >
 > 0.0.8 及更早版本的内置更新器仍有替换缺陷，请手动安装一次 0.0.9 或更新版本；0.0.9 起更新助手改用独立 PowerShell 流程，后续更新会写入安装目录并在完成后自动重启。
 
@@ -18,10 +18,10 @@ unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启�
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/11ly322/UBL-launcher/releases/tag/v0.0.18) 选择：
+从 [GitHub Releases](https://github.com/11ly322/UBL-launcher/releases/tag/v0.0.19) 选择：
 
-- `UBL-Launcher-0.0.18-Setup.exe`：Windows 安装包，按用户安装，无需管理员权限；会创建开始菜单项并注册卸载信息。
-- `UBL-Portable-0.0.18.zip`：免安装便携版，解压后双击 `UBL.exe`。
+- `UBL-Launcher-0.0.19-Setup.exe`：Windows 安装包，按用户安装，无需管理员权限；会创建开始菜单项并注册卸载信息。
+- `UBL-Portable-0.0.19.zip`：免安装便携版，解压后双击 `UBL.exe`。
 - `SHA256SUMS.txt`：两个发布包的 SHA256 校验和。
 
 系统要求：Windows 10/11 x64。首次创建实例会自动下载对应 Java 运行时；安装版默认安装到 `%LOCALAPPDATA%\Programs\UBL`，卸载不会删除游戏存档和用户数据。数据目录仍为 `%APPDATA%\fangjie-launcher`，这是为了兼容旧版本，不会随产品改名而改变。启动器升级不会丢失旧实例。更新包与安装助手现在只写入安装目录下的 `updates/`，不再写入 `%APPDATA%\fangjie-launcher\updates`；不希望安装程序写卸载注册项时可直接使用便携版。
@@ -61,7 +61,7 @@ unflod bindery launcher（UBL）是一个面向 Windows 的 Minecraft 桌面启�
 - **独立下载**：模组详情可直接“仅下载文件”，不安装到实例；保存到数据目录的 `downloads/mods/`，并进入下载任务列表。
 - **模组更新中心**：批量检查已安装模组的兼容更新，分组展示可更新/已是最新/不可自动更新；支持单个或全部更新、跳过版本、固定版本，更新前自动备份旧 JAR 并支持手动回滚。
 - **世界快照**：手动或启动前自动快照存档、`options.txt`、`config/` 与模组清单；恢复前预览创建/覆盖项并自动生成安全快照；删除实例时可保留并归档快照。
-- **性能基础**：每实例模组索引、首屏快照瘦身与按需详情加载、Modrinth/CurseForge 磁盘缓存、Java 检测缓存、下载任务事件合并。
+- **性能基础**：每实例模组索引、首屏快照瘦身与按需详情加载、Modrinth/CurseForge 磁盘缓存、Java 检测缓存、下载任务事件合并；大文件使用多连接 Range 分段下载。
 - **整合包**：在实例页点击“导入整合包”，选择 `.mrpack`、CurseForge `.zip` 或普通 ZIP；普通 ZIP 直接解压 `mods/`、`config/` 等目录到所选已有实例。清单格式可导入到版本与加载器匹配的已有实例，也可按整合包清单创建新实例。导入前展示版本、加载器、文件数与覆盖文件数，导入时支持 `overrides/` 与 `client-overrides/`；导出模组列表。
 - **OptiFine**：选择官方 installer，无窗口调用本地安装接口并绑定生成的 profile。
 - **网络设置**：HTTP(S) 代理、Modrinth/CurseForge API 基址；所有主进程 native fetch 走统一 seam。
@@ -103,7 +103,7 @@ npm run package
 npm run package:installer
 ```
 
-安装包输出到 `release/UBL-Launcher-0.0.18-Setup.exe`。
+安装包输出到 `release/UBL-Launcher-0.0.19-Setup.exe`。
 
 联机连接器不提交二进制，需先通过 `.github/workflows/connector-build.yml` 构建到 `resources/bin/qomicex-connector-cli.exe`；发布包中已包含该组件。构建脚本会查找 electron-builder 缓存或系统安装的 NSIS 3.x；也可用 `MAKENSIS` 环境变量指定 `makensis.exe`。安装包未做代码签名，Windows SmartScreen 可能提示未知发布者。
 
@@ -132,7 +132,7 @@ npm run package:installer
 - Minecraft 版本清单、游戏本体与资源来自 Mojang `piston-meta` / `piston-data`。
 - Fabric 元数据走 [BMCLAPI](https://bmclapi2.bangbang93.com/) 镜像，避免官方 Meta 偶发挂起；Quilt 使用官方 Meta；Forge/NeoForge 使用 BMCLAPI 镜像版本列表。
 - 模组搜索：Modrinth 官方 API；CurseForge 通过 [MCIM](https://mod.mcimirror.top/) 提供的公开镜像。
-- 下载队列对 xmcl 的并发任务做了有界批处理，并为 HTTP 请求设置连接、首包与空闲超时，避免数千个资源同时打开导致进程资源耗尽。
+- 下载队列对 xmcl 的并发任务做了有界批处理，并为 HTTP 请求设置连接、首包与空闲超时，避免数千个资源同时打开导致进程资源耗尽。大文件按 HTTP Range 并行分段下载，单文件最多 4 路；小文件保持单流；服务器不支持 Range 或分段失败时自动回退单流。
 - Forge / NeoForge 安装器与其前置库使用校验后的直连下载，避免镜像 HEAD 请求造成的长时间挂起。
 - 正版登录使用 Microsoft OAuth 流程；令牌通过 Electron `safeStorage` 加密后写入本地配置。登录窗口由启动器打开，密码不会经过应用代码。
 - 离线皮肤通过 [CustomSkinLoader](https://modrinth.com/mod/customskinloader) 的 `LocalSkin` 源实现。应用皮肤时会向实例写入该模组与配置。

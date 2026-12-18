@@ -205,6 +205,7 @@ export async function importModrinthMrpack(options: {
           url: file.urls[0],
           destination,
           expectedSha1: file.hashes?.sha1,
+          expectedSize: file.fileSize || undefined,
           signal: new AbortController().signal,
           onChunk: () => undefined
         })
@@ -267,6 +268,7 @@ export async function importCurseForgeZip(options: {
           url: file.url,
           destination,
           expectedSha1: file.sha1,
+          expectedSize: file.size || undefined,
           signal: new AbortController().signal,
           onChunk: () => undefined
         })

@@ -343,7 +343,7 @@ async function getCfMod(modId: number): Promise<CfMod> {
 export async function getCurseForgeFile(
   projectId: number,
   fileId: number
-): Promise<{ fileName: string; url: string; sha1?: string }> {
+): Promise<{ fileName: string; url: string; sha1?: string; size?: number }> {
   const response = await cfFetch<{ data: CfFile }>('/mods/' + projectId + '/files/' + fileId)
   const file = response.data
   if (!file?.downloadUrl) {
@@ -352,7 +352,8 @@ export async function getCurseForgeFile(
   return {
     fileName: file.fileName,
     url: file.downloadUrl,
-    sha1: file.hashes?.find((hash) => hash.algo === 1)?.value
+    sha1: file.hashes?.find((hash) => hash.algo === 1)?.value,
+    size: file.fileLength || undefined
   }
 }
 
@@ -590,6 +591,7 @@ async function installCfInBackground(options: {
       url: node.file.downloadUrl,
       destination,
       expectedSha1: node.file.hashes?.find((hash) => hash.algo === 1)?.value,
+      expectedSize: node.file.fileLength || undefined,
       signal: controller.signal,
       onChunk: (bytes) => {
         downloadedBytes += bytes
@@ -653,6 +655,7 @@ async function downloadCfFile(options: {
   url: string
   destination: string
   expectedSha1?: string
+  expectedSize?: number
   signal: AbortSignal
   onChunk: (bytes: number) => void
 }): Promise<void> {
@@ -660,6 +663,7 @@ async function downloadCfFile(options: {
     url: options.url,
     destination: options.destination,
     expectedSha1: options.expectedSha1,
+    expectedSize: options.expectedSize,
     signal: options.signal,
     headers: { 'User-Agent': USER_AGENT },
     onChunk: options.onChunk

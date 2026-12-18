@@ -1,5 +1,6 @@
 import { setDefaultResultOrder } from 'node:dns'
 import { Agent, ProxyAgent, setGlobalDispatcher, type Dispatcher } from 'undici'
+import { computeDownloadRanges } from '../shared/downloadRanges'
 import { USER_AGENT } from './version'
 
 // Prefer IPv4 for both native fetch and the xmcl transfer agent. Some CDNs
@@ -13,10 +14,11 @@ setDefaultResultOrder('ipv4first')
  * The default undici dispatcher has very generous header/body timeouts, which
  * lets a single stalled CDN request freeze an entire install. Keeping one
  * pooled dispatcher with explicit timeouts makes downloads retry instead.
+ * Range downloads use a small number of parallel connections per large file.
  */
 function createAgent(): Dispatcher {
   return new Agent({
-    connections: 24,
+    connections: 32,
     connect: { timeout: 20_000, family: 4 },
     headersTimeout: 30_000,
     bodyTimeout: 60_000,
@@ -31,7 +33,7 @@ const dispatcher = createAgent()
 // select an IPv6 route that stalls on some regional CDNs.
 setGlobalDispatcher(
   new Agent({
-    connections: 16,
+    connections: 24,
     connect: { timeout: 20_000, family: 4 },
     headersTimeout: 30_000,
     bodyTimeout: 120_000,
@@ -53,13 +55,17 @@ export function configureNetwork(proxyUrl?: string): void {
 export const xmclDownloadAgent = {
   dispatcher,
   /**
-   * Some mirrors advertise range support but stall segmented requests. A
-   * single-stream transfer is slower for huge assets but far more reliable,
-   * and files are still downloaded concurrently in bounded batches.
+   * Large assets (client jars, libraries, asset indexes) are split into a few
+   * parallel HTTP ranges. Small files stay single-stream, keeping request and
+   * retry overhead low. xmcl retries each range and the dispatcher bounds the
+   * total number of sockets.
    */
   rangePolicy: {
     computeRanges(total: number) {
-      return [{ start: 0, end: total }]
+      return computeDownloadRanges(total, {
+        threshold: 2 * 1024 * 1024,
+        concurrency: 4
+      })
     }
   }
 } as any

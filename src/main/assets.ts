@@ -59,6 +59,7 @@ export async function installAsset(options: {
     url: file.url,
     destination,
     expectedSha1: file.hashes?.sha1,
+    expectedSize: file.size || undefined,
     signal: new AbortController().signal,
     onChunk: () => undefined
   })
