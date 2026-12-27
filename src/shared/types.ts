@@ -254,6 +254,7 @@ export interface LoaderAvailability {
 
 export interface AppSnapshot {
   appVersion: string
+  homePath: string
   configPath: string
   dataPath: string
   dataPathWarning?: string | null
@@ -282,10 +283,10 @@ export interface MultiplayerState {
   address?: string
   players: number
   playerName?: string
-  mcPort?: number
-  path?: 'direct' | 'relay' | 'unknown'
-  latencyMs?: number
-  relay?: string
+  detail?: string
+  difficulty?: string
+  downloadProgress?: number
+  terracottaVersion?: string
   error?: string
 }
 
@@ -294,15 +295,13 @@ export interface MultiplayerDiagnostics {
   appVersion: string
   platform: string
   arch: string
-  relays: string[]
-  relayLatency?: { relay: string; latencyMs: number } | null
-  addressLatency?: { address: string; latencyMs: number } | null
+  provider: 'terracotta'
+  terracottaVersion?: string
   state: MultiplayerState
 }
 
 export interface StartHostInput {
   playerName: string
-  mcPort: number
 }
 
 export interface StartGuestInput {
@@ -783,10 +782,6 @@ export interface LauncherApi {
   clearTasks(): Promise<Result<void>>
   multiplayerState(): Promise<Result<MultiplayerState>>
   multiplayerDiagnostics(): Promise<Result<MultiplayerDiagnostics>>
-  multiplayerLatency(): Promise<Result<{
-    relay: { relay: string; latencyMs: number } | null
-    address: { address: string; latencyMs: number } | null
-  }>>
   startHost(input: StartHostInput): Promise<Result<MultiplayerState>>
   startGuest(input: StartGuestInput): Promise<Result<MultiplayerState>>
   stopMultiplayer(): Promise<Result<MultiplayerState>>

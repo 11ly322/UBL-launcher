@@ -36,7 +36,7 @@ setGlobalDispatcher(
     connections: 64,
     connect: { timeout: 20_000, family: 4 },
     headersTimeout: 30_000,
-    bodyTimeout: 120_000,
+    bodyTimeout: 60_000,
     keepAliveTimeout: 12_000,
     keepAliveMaxTimeout: 30_000
   })
@@ -64,7 +64,7 @@ export const xmclDownloadAgent = {
     computeRanges(total: number) {
       return computeDownloadRanges(total, {
         threshold: 2 * 1024 * 1024,
-        concurrency: 16
+        concurrency: 8
       })
     }
   }

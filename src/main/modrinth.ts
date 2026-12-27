@@ -19,6 +19,9 @@ import { LOADER_MOD_TAGS, MODDED_LOADERS } from '../shared/constants'
 import { USER_AGENT } from './version'
 import { downloadToFile, requestResponse } from './downloadSource'
 import { fetchCachedJson } from './metadataCache'
+import { mapLimit } from './parallel'
+
+const MOD_INSTALL_FILE_CONCURRENCY = 4
 
 const DEFAULT_API_BASE = 'https://api.modrinth.com/v2'
 let apiBase = DEFAULT_API_BASE
@@ -531,49 +534,67 @@ async function installModInBackground(options: {
   let lastSpeedBytes = 0
   let speed = 0
 
-  for (let index = 0; index < files.length; index += 1) {
-    if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError')
-    const { node, file } = files[index]
+  const downloads = files.map(({ node, file }) => {
     const fileName = safeFileName(file.filename)
     if (!isJarName(fileName)) throw new Error(`「${node.project.title}」下载的文件不是有效的 jar 文件`)
-    const destination = join(directory, fileName)
-    const existingIndex = updatedMods.findIndex((mod) => mod.projectId === node.project.project_id)
-
-    tasks.update(
-      taskId,
-      {
-        progress: 8 + (downloadedBytes / Math.max(totalBytes, 1)) * 82,
-        detail:
-          files.length > 1
-            ? `正在下载 ${node.project.title}（${index + 1}/${files.length}）`
-            : `正在下载 ${node.project.title}`
-      },
-      { immediate: true }
-    )
-
-    await downloadFile({
-      url: file.url,
-      destination,
-      expectedSha1: file.hashes.sha1,
-      expectedSize: file.size || undefined,
-      signal: controller.signal,
-      onChunk: (bytes) => {
-        downloadedBytes += bytes
-        const now = Date.now()
-        if (now - lastSpeedAt > 500) {
-          speed = ((downloadedBytes - lastSpeedBytes) / (now - lastSpeedAt)) * 1000
-          lastSpeedAt = now
-          lastSpeedBytes = downloadedBytes
-        }
-        const ratio = downloadedBytes / Math.max(totalBytes, 1)
-        tasks.update(taskId, {
-          progress: 8 + ratio * 82,
-          detail: `正在下载 ${node.project.title} · ${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}`,
-          bytesPerSecond: speed
+    return { node, file, fileName, destination: join(directory, fileName) }
+  })
+  const batchController = new AbortController()
+  const abortBatch = (): void => batchController.abort()
+  controller.signal.addEventListener('abort', abortBatch, { once: true })
+  const updateDownloadTask = (activeTitle?: string): void => {
+    const ratio = downloadedBytes / Math.max(totalBytes, 1)
+    tasks.update(taskId, {
+      progress: 8 + ratio * 82,
+      detail:
+        downloads.length > 1
+          ? `正在并行下载 ${downloads.length} 个文件 · ${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}`
+          : `正在下载 ${activeTitle || downloads[0].node.project.title} · ${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}`,
+      bytesPerSecond: speed
+    })
+  }
+  tasks.update(
+    taskId,
+    {
+      detail:
+        downloads.length > 1
+          ? `正在并行下载 ${downloads.length} 个文件`
+          : `正在下载 ${downloads[0].node.project.title}`
+    },
+    { immediate: true }
+  )
+  try {
+    await mapLimit(downloads, MOD_INSTALL_FILE_CONCURRENCY, async (entry) => {
+      try {
+        await downloadFile({
+          url: entry.file.url,
+          destination: entry.destination,
+          expectedSha1: entry.file.hashes.sha1,
+          expectedSize: entry.file.size || undefined,
+          signal: batchController.signal,
+          onChunk: (bytes) => {
+            downloadedBytes += bytes
+            const now = Date.now()
+            if (now - lastSpeedAt > 500) {
+              speed = ((downloadedBytes - lastSpeedBytes) / (now - lastSpeedAt)) * 1000
+              lastSpeedAt = now
+              lastSpeedBytes = downloadedBytes
+            }
+            updateDownloadTask(entry.node.project.title)
+          }
         })
+      } catch (error) {
+        batchController.abort()
+        throw error
       }
     })
+  } finally {
+    controller.signal.removeEventListener('abort', abortBatch)
+  }
 
+  for (const entry of downloads) {
+    const { node, file, fileName } = entry
+    const existingIndex = updatedMods.findIndex((mod) => mod.projectId === node.project.project_id)
     if (existingIndex >= 0) {
       const previous = updatedMods[existingIndex]
       if (previous.fileName && previous.fileName !== fileName) {
@@ -598,9 +619,9 @@ async function installModInBackground(options: {
         .map((dependency) => dependency.project_id as string)
     }
     updatedMods.push(record)
-    saveInstalledMods(store, instance.id, updatedMods)
-    onChange('mods')
   }
+  saveInstalledMods(store, instance.id, updatedMods)
+  onChange('mods')
 
   // Remove stale records for the same projects that were replaced.
   const validFiles = new Set(updatedMods.map((mod) => mod.fileName))

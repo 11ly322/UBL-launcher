@@ -43,6 +43,12 @@ import type {
   VersionIsolationMode
 } from '../../../shared/types'
 
+function samePath(a: string, b: string): boolean {
+  const normalize = (value: string): string =>
+    value.replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLowerCase()
+  return normalize(a) === normalize(b)
+}
+
 export function SettingsPage(): React.JSX.Element {
   const { boot, confirm, openAccount, refreshJava, saveSettings, toast } = useLauncher()
   const [memoryMb, setMemoryMb] = useState(boot.settings.memoryMb)
@@ -79,6 +85,9 @@ export function SettingsPage(): React.JSX.Element {
   })
   const [scanning, setScanning] = useState(false)
   const [error, setError] = useState('')
+  const separator = boot.homePath.includes('\\') ? '\\' : '/'
+  const launcherGamePath = `${boot.homePath.replace(/[\\/]+$/, '')}${separator}game`
+  const dataIsInLauncher = samePath(boot.dataPath, launcherGamePath)
 
   // Theme is the only setting that saves immediately. Do not resync the
   // other form fields here: that would discard unsaved memory/Java edits when
@@ -179,26 +188,20 @@ export function SettingsPage(): React.JSX.Element {
     }
   }
 
-  const changeDataLocation = async (): Promise<void> => {
-    const chosen = await window.fangjie.chooseDataFolder()
-    if (!chosen.ok) {
-      toast(chosen.error, 'error')
-      return
-    }
-    if (!chosen.value) return
-    if (chosen.value === boot.dataPath) {
-      toast('这已经是当前数据目录', 'info')
+  const migrateDataTo = async (targetPath: string): Promise<void> => {
+    if (samePath(targetPath, boot.dataPath)) {
+      toast('游戏数据已经在启动器目录中', 'info')
       return
     }
     const accepted = await confirm({
       title: '迁移游戏数据？',
-      description: `将把当前数据目录完整复制到：\n${chosen.value}\n\n旧目录不会被删除；迁移完成后需要重启启动器。请确保新目录为空，且没有游戏或下载任务在运行。数据较大时复制可能需要几分钟。`,
+      description: `将把当前数据目录完整复制到：\n${targetPath}\n\n旧目录不会被删除；迁移完成后需要重启启动器。请确保目标目录为空，且没有游戏或下载任务在运行。数据较大时复制可能需要几分钟。`,
       confirmLabel: '迁移并切换',
       cancelLabel: '取消'
     })
     if (!accepted) return
     setChangingData(true)
-    const result = await window.fangjie.changeDataLocation(chosen.value)
+    const result = await window.fangjie.changeDataLocation(targetPath)
     setChangingData(false)
     if (!result.ok) {
       toast(result.error, 'error')
@@ -211,6 +214,20 @@ export function SettingsPage(): React.JSX.Element {
       /* session-only hint */
     }
     toast('数据已迁移，重启启动器后生效', 'success')
+  }
+
+  const changeDataLocation = async (): Promise<void> => {
+    const chosen = await window.fangjie.chooseDataFolder()
+    if (!chosen.ok) {
+      toast(chosen.error, 'error')
+      return
+    }
+    if (!chosen.value) return
+    await migrateDataTo(chosen.value)
+  }
+
+  const moveDataIntoLauncher = async (): Promise<void> => {
+    await migrateDataTo(launcherGamePath)
   }
 
   const changeOffline = async (next: boolean): Promise<void> => {
@@ -627,6 +644,12 @@ export function SettingsPage(): React.JSX.Element {
           <div className="settings-card">
             <div className="path-box">
               <div>
+                <span>启动器数据目录</span>
+                <strong title={boot.homePath}>{boot.homePath}</strong>
+              </div>
+            </div>
+            <div className="path-box">
+              <div>
                 <span>游戏数据目录</span>
                 <strong title={boot.dataPath}>{boot.dataPath}</strong>
               </div>
@@ -643,6 +666,18 @@ export function SettingsPage(): React.JSX.Element {
                 >
                   更改位置
                 </Button>
+                {!dataIsInLauncher ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<HardDrive size={14} />}
+                    loading={changingData}
+                    disabled={Boolean(pendingDataPath)}
+                    onClick={() => void moveDataIntoLauncher()}
+                  >
+                    迁入启动器目录
+                  </Button>
+                ) : null}
               </div>
             </div>
             <div className="path-box">
@@ -672,7 +707,7 @@ export function SettingsPage(): React.JSX.Element {
               </div>
             ) : null}
             <p className="settings-hint">
-              每个实例的存档与模组位于 <code>instances/&lt;实例ID&gt;/.minecraft</code>，游戏版本与运行库在实例之间共享。更改位置会完整复制当前数据，旧目录保留。
+              安装版默认把配置、日志、缓存与游戏数据放在安装目录下的 <code>data/</code> 文件夹里。每个实例的存档与模组位于 <code>instances/&lt;实例ID&gt;/.minecraft</code>，游戏版本与运行库在实例之间共享。更改位置会完整复制当前数据，旧目录保留。
             </p>
           </div>
         </section>

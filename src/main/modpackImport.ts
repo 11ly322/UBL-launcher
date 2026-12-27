@@ -11,6 +11,7 @@ import type { LauncherStore } from './store'
 import { safeFileName } from './store'
 import { downloadFile } from './modrinth'
 import { getCurseForgeFile } from './curseforge'
+import { mapLimit } from './parallel'
 import {
   inspectCurseForgeManifest,
   inspectModrinthIndex,
@@ -20,23 +21,6 @@ import {
 } from '../shared/modpack'
 
 const MODPACK_DOWNLOAD_CONCURRENCY = 6
-
-async function mapLimit<T>(
-  items: T[],
-  limit: number,
-  worker: (item: T) => Promise<void>
-): Promise<void> {
-  let next = 0
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (true) {
-      const index = next
-      next += 1
-      if (index >= items.length) return
-      await worker(items[index])
-    }
-  })
-  await Promise.all(workers)
-}
 
 function countOverrides(entries: Entry[]): number {
   return entries.filter((entry) => {

@@ -20,6 +20,9 @@ import { LOADER_MOD_TAGS } from '../shared/constants'
 import { USER_AGENT } from './version'
 import { downloadToFile, requestResponse } from './downloadSource'
 import { fetchCachedJson } from './metadataCache'
+import { mapLimit } from './parallel'
+
+const MOD_INSTALL_FILE_CONCURRENCY = 4
 
 const DEFAULT_API_BASE = 'https://mod.mcimirror.top/curseforge/v1'
 let apiBase = DEFAULT_API_BASE
@@ -566,49 +569,68 @@ async function installCfInBackground(options: {
   let speed = 0
   let updatedMods = [...instance.mods]
 
-  for (let index = 0; index < nodes.length; index += 1) {
-    if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError')
-    const node = nodes[index]
-    if (!node.file.downloadUrl) throw new Error(`「${node.mod.name}」没有可用的下载地址`)
+  const downloads = nodes.map((node) => {
+    const url = node.file.downloadUrl
+    if (!url) throw new Error(`「${node.mod.name}」没有可用的下载地址`)
     const fileName = safeFileName(node.file.fileName)
     if (!isJarName(fileName)) throw new Error(`「${node.mod.name}」的文件不是有效的 jar`)
-    const destination = join(directory, fileName)
-    const previousIndex = updatedMods.findIndex((mod) => mod.projectId === projectId(node.mod))
-
-    tasks.update(
-      taskId,
-      {
-        progress: 8 + (downloadedBytes / Math.max(totalBytes, 1)) * 82,
-        detail:
-          nodes.length > 1
-            ? `正在下载 ${node.mod.name}（${index + 1}/${nodes.length}）`
-            : `正在下载 ${node.mod.name}`
-      },
-      { immediate: true }
-    )
-
-    await downloadCfFile({
-      url: node.file.downloadUrl,
-      destination,
-      expectedSha1: node.file.hashes?.find((hash) => hash.algo === 1)?.value,
-      expectedSize: node.file.fileLength || undefined,
-      signal: controller.signal,
-      onChunk: (bytes) => {
-        downloadedBytes += bytes
-        const now = Date.now()
-        if (now - lastSpeedAt > 500) {
-          speed = ((downloadedBytes - lastSpeedBytes) / (now - lastSpeedAt)) * 1000
-          lastSpeedAt = now
-          lastSpeedBytes = downloadedBytes
-        }
-        tasks.update(taskId, {
-          progress: 8 + (downloadedBytes / Math.max(totalBytes, 1)) * 82,
-          detail: `正在下载 ${node.mod.name} · ${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}`,
-          bytesPerSecond: speed
+    return { node, fileName, destination: join(directory, fileName), url }
+  })
+  const batchController = new AbortController()
+  const abortBatch = (): void => batchController.abort()
+  controller.signal.addEventListener('abort', abortBatch, { once: true })
+  const updateDownloadTask = (activeTitle?: string): void => {
+    tasks.update(taskId, {
+      progress: 8 + (downloadedBytes / Math.max(totalBytes, 1)) * 82,
+      detail:
+        downloads.length > 1
+          ? `正在并行下载 ${downloads.length} 个文件 · ${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}`
+          : `正在下载 ${activeTitle || downloads[0].node.mod.name} · ${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)}`,
+      bytesPerSecond: speed
+    })
+  }
+  tasks.update(
+    taskId,
+    {
+      detail:
+        downloads.length > 1
+          ? `正在并行下载 ${downloads.length} 个文件`
+          : `正在下载 ${downloads[0].node.mod.name}`
+    },
+    { immediate: true }
+  )
+  try {
+    await mapLimit(downloads, MOD_INSTALL_FILE_CONCURRENCY, async (entry) => {
+      try {
+        await downloadCfFile({
+          url: entry.url,
+          destination: entry.destination,
+          expectedSha1: entry.node.file.hashes?.find((hash) => hash.algo === 1)?.value,
+          expectedSize: entry.node.file.fileLength || undefined,
+          signal: batchController.signal,
+          onChunk: (bytes) => {
+            downloadedBytes += bytes
+            const now = Date.now()
+            if (now - lastSpeedAt > 500) {
+              speed = ((downloadedBytes - lastSpeedBytes) / (now - lastSpeedAt)) * 1000
+              lastSpeedAt = now
+              lastSpeedBytes = downloadedBytes
+            }
+            updateDownloadTask(entry.node.mod.name)
+          }
         })
+      } catch (error) {
+        batchController.abort()
+        throw error
       }
     })
+  } finally {
+    controller.signal.removeEventListener('abort', abortBatch)
+  }
 
+  for (const entry of downloads) {
+    const { node, fileName } = entry
+    const previousIndex = updatedMods.findIndex((mod) => mod.projectId === projectId(node.mod))
     if (previousIndex >= 0) {
       const previous = updatedMods[previousIndex]
       if (previous.fileName !== fileName) {
@@ -636,9 +658,9 @@ async function installCfInBackground(options: {
         .map((dependency) => `cf-${dependency.modId}`)
     }
     updatedMods.push(record)
-    saveInstalledMods(store, instance.id, updatedMods)
-    onChange('mods')
   }
+  saveInstalledMods(store, instance.id, updatedMods)
+  onChange('mods')
 
   tasks.finish(
     taskId,

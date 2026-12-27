@@ -2,6 +2,35 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)，当前处于 `0.0.x` 预览阶段。
 
+## 0.0.21 — 2026-12-27
+
+联机切换为陶瓦联机，安装版默认将全部文件集中到启动器目录，并完成下载引擎的 PCL2 对比基准调优。
+
+### 联机
+
+- 集成 Terracotta 0.4.2，替换 Qomicex/EasyTier 连接器；首次使用时从官方/镜像源下载组件并校验 SHA256，解压到 `data/tools/terracotta/0.4.2/`。
+- 房主开放 Minecraft 局域网后创建房间，房客输入 `U/XXXX-XXXX-XXXX-XXXX` 房间码加入；显示房间码、玩家数、NAT 难度和备用直连地址。
+- 移除旧的房间端口输入、公共中继检测、Qomicex 连接器构建与资源。
+
+### 文件集中
+
+- 安装版默认使用 `<安装目录>/data` 保存配置、日志、缓存、临时文件、皮肤、陶瓦组件和游戏数据；便携版使用 `UBL.exe` 同级的 `data`。
+- 首次启动迁移旧 `%APPDATA%\fangjie-launcher` 的配置、皮肤与日志；保留自定义游戏数据目录。
+- 设置页展示启动器数据目录；卸载程序保留 `data` 文件夹。
+
+### 下载
+
+- 单文件 Range 分段上限 16 → 8，阈值保持 2 MiB；fetch body 超时 120 → 60 秒。
+- 模组及其前置最多 4 个文件并行下载；整合包保持最多 6 个文件并行。
+- 新增 `scripts/download-bench.mjs` 与 `docs/download-benchmark.md`。109 轮 Mojang CDN 基准：4/8/16 段没有稳定层级差异，8 段统计上略稳；本机端到端约 35 MiB/s 已接近链路饱和。
+
+### 验证
+
+- `npm run typecheck` 通过。
+- `npm test` 通过。
+- `npm run build` 通过。
+- 陶瓦联机组件下载/解压、本机 HTTP API 与 Host scanning 入口通过烟雾测试；真实双机联机待验证。
+
 ## 0.0.20 — 2026-12-18
 
 提高下载并发上限，针对 0.0.19 仍偏慢的下载场景。

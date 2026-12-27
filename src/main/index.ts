@@ -12,6 +12,7 @@ import { configureModrinthBase } from './modrinth'
 import { configureCurseForgeBase } from './curseforge'
 import { configureMetadataCache } from './metadataCache'
 import { multiplayerManager } from './multiplayer'
+import { configureAppHome } from './home'
 import { installDownloadConcurrencyLimit } from './xmclPatch'
 
 let mainWindow: BrowserWindow | null = null
@@ -20,19 +21,23 @@ let tasks: TaskManager
 let rustCore: RustCoreClient
 
 let logPath: string | null = null
+let appHomePath = ''
+let quitStarted = false
 
 function getLogPath(): string {
   if (!logPath) {
-    const home = process.env.FJ_HOME
-      ? process.env.FJ_HOME
-      : (() => {
-          try {
-            return app.getPath('userData')
-          } catch {
-            return process.cwd()
-          }
-        })()
-    logPath = join(home, 'launcher-main.log')
+    const home =
+      appHomePath ||
+      (process.env.FJ_HOME
+        ? process.env.FJ_HOME
+        : (() => {
+            try {
+              return app.getPath('userData')
+            } catch {
+              return process.cwd()
+            }
+          })())
+    logPath = join(home, 'logs', 'launcher-main.log')
   }
   return logPath
 }
@@ -50,12 +55,12 @@ function log(message: string, error?: unknown): void {
   }
 }
 
-const explicitUserData = process.argv.some((argument) => argument.startsWith('--user-data-dir'))
 app.setName('unflod bindery launcher')
-if (!explicitUserData && !process.env.FJ_HOME) {
-  // 兼容旧版本数据目录，请勿重命名
-  app.setPath('userData', join(app.getPath('appData'), 'fangjie-launcher'))
-}
+// Installed builds keep config, logs, Chromium cache, temp files and (by
+// default) game data under <install-dir>/data. Existing installs migrate their
+// launcher home without touching game files.
+const home = configureAppHome()
+appHomePath = home.homePath
 
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
@@ -149,6 +154,7 @@ app.whenReady().then(() => {
     installDownloadConcurrencyLimit(48)
 
     store = new LauncherStore()
+    multiplayerManager.configure(store.homePath)
     configureNetworkConcurrency(store.settings.downloadConcurrency)
     installFetchGuard()
     setOffline(store.settings.offline)
@@ -190,8 +196,21 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
   log('before-quit event')
+  if (!quitStarted && multiplayerManager.getState().active) {
+    event.preventDefault()
+    quitStarted = true
+    void multiplayerManager
+      .stop()
+      .catch(() => undefined)
+      .finally(() => {
+        rustCore?.stop()
+        store?.save()
+        app.quit()
+      })
+    return
+  }
   multiplayerManager.dispose()
   rustCore?.stop()
   store?.save()

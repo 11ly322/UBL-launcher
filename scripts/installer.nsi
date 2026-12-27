@@ -61,6 +61,10 @@ Section "安装 UBL" SecInstall
   SetShellVarContext current
   SetRegView 64
   SetOutPath "$INSTDIR"
+  ; 0.0.21 起改用陶瓦，升级时移除旧版 Qomicex 连接器遗留文件。
+  Delete "$INSTDIR\resources\bin\qomicex-connector-cli.exe"
+  Delete "$INSTDIR\resources\bin\LICENSE-qomicex.txt"
+  Delete "$INSTDIR\resources\bin\README-qomicex.txt"
   File /r "${PROJECT_ROOT}\release\UBL-win32-x64\*.*"
 
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -98,5 +102,24 @@ Section "Uninstall"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 
   Delete "$INSTDIR\Uninstall.exe"
-  RMDir /r "$INSTDIR"
+
+  ; Remove the application but preserve $INSTDIR\data: config, logs, downloaded
+  ; components and game data all live inside the launcher folder now.
+  FindFirst $0 $1 "$INSTDIR\*.*"
+  UninstallLoop:
+    StrCmp $1 "" UninstallDone
+    StrCmp $1 "." UninstallNext
+    StrCmp $1 ".." UninstallNext
+    StrCmp $1 "data" UninstallNext
+    IfFileExists "$INSTDIR\$1\*.*" 0 UninstallDeleteFile
+      RMDir /r "$INSTDIR\$1"
+      Goto UninstallNext
+    UninstallDeleteFile:
+      Delete "$INSTDIR\$1"
+    UninstallNext:
+      FindNext $0 $1
+      Goto UninstallLoop
+  UninstallDone:
+    FindClose $0
+    RMDir "$INSTDIR"
 SectionEnd

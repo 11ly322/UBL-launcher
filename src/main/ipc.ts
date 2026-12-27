@@ -77,7 +77,7 @@ import {
   updateInstalledMod
 } from './modUpdates'
 import type { TaskManager } from './tasks'
-import { COMMUNITY_RELAYS, measureAddressLatency, measureRelayLatency, multiplayerManager } from './multiplayer'
+import { multiplayerManager } from './multiplayer'
 
 interface IpcContext {
   store: LauncherStore
@@ -202,6 +202,7 @@ export function registerIpcHandlers(context: IpcContext): void {
 
   const snapshot = () => ({
     appVersion: app.getVersion(),
+    homePath: store.homePath,
     configPath: store.configPath,
     dataPath: store.dataPath,
     dataPathWarning: store.dataPathWarning,
@@ -233,25 +234,7 @@ export function registerIpcHandlers(context: IpcContext): void {
   })
 
   handle('multiplayer:state', async () => multiplayerManager.getState())
-  handle('multiplayer:latency', async () => {
-    const state = multiplayerManager.getState()
-    return {
-      relay: await measureRelayLatency(),
-      address: state.address ? await measureAddressLatency(state.address) : null
-    }
-  })
-  handle('multiplayer:diagnostics', async () => ({
-    generatedAt: new Date().toISOString(),
-    appVersion: app.getVersion(),
-    platform: process.platform,
-    arch: process.arch,
-    relays: [...COMMUNITY_RELAYS],
-    relayLatency: await measureRelayLatency(),
-    addressLatency: multiplayerManager.getState().address
-      ? await measureAddressLatency(multiplayerManager.getState().address as string)
-      : null,
-    state: multiplayerManager.getState()
-  }))
+  handle('multiplayer:diagnostics', async () => multiplayerManager.getDiagnostics())
   handle('multiplayer:host', async (input: StartHostInput) => multiplayerManager.startHost(input))
   handle('multiplayer:guest', async (input: StartGuestInput) =>
     multiplayerManager.startGuest(input)

@@ -301,13 +301,13 @@ pub trait DownloadSource {
 
 ## 4. P2：联机体验最后一公里
 
-现有能力：`multiplayerManager` 已有 host/guest/stop、房间码、地址、玩家数、SCF 中继；UI 在房间联机页。
+现有能力：`multiplayerManager` 已切换为陶瓦联机（Terracotta 0.4.2）：启动/下载组件、`--hmcl` 端口发现、本机 HTTP API 轮询、host/guest/stop、房间码、备用地址与玩家数；UI 在陶瓦联机页。
 
 ### 4.1 主界面入口
 
 - Home 页与实例卡片增加「创建房间 / 加入房间」；加入输入框支持粘贴 `U/XXXX-...` 并即时校验。
-- 复用 `startHost({ mcPort, playerName })` / `startGuest({ roomCode, playerName })`。
-- 不在 P2 引入自建信令/中转；继续 EasyTier 公共节点。
+- 复用 `startHost({ playerName })` / `startGuest({ roomCode, playerName })`；Host 由陶瓦自动扫描 Minecraft 局域网端口。
+- 不再使用 Qomicex/EasyTier 连接器；陶瓦组件作为独立进程由启动器下载、启动和清理。
 
 ### 4.2 状态面板
 
@@ -417,7 +417,7 @@ NAT 验证矩阵：[nat-test-matrix.md](nat-test-matrix.md)
 | 资源包/光影不跳浏览器 | **P1 基础实现** | Modrinth 光影安装、CurseForge 资源包安装均实测；统一源已接 native fetch seam |
 | 下载源可替换、默认可用 | **P1 基础实现** | 代理 + API 基址可配置；native fetch 与流式下载已统一，xmcl 使用同一 dispatcher；仍非完整多源路由 |
 | 房间码主界面入口 | **P2 基础实现** | 首页快捷房间卡：创建/粘贴自动分段/加入；未自动启动游戏 |
-| 联机状态面板直连/中继/延迟 | **P2 基础实现** | 直连/中继输出与地址解析有单测；优先测 Minecraft 地址 TCP 延迟，回退中继 TCP；真实 P2P RTT 仍缺 |
+| 陶瓦联机状态面板 | **0.0.21 已实现** | 房间码、玩家数、NAT 难度、备用地址与联机摘要；真实双机建房/加入待验证 |
 | 插件版本/权限 | **P3 基础实现** | 本地 `plugins/*/manifest.json` 经 Rust 校验后列出；只加载清单，不执行第三方代码 |
 | 离线无非必要请求 | **P3 基础实现** | Electron IPC 门禁 + 全局 native fetch guard + Rust `SourceRegistry`；有单测，版本列表实测被阻止；xmcl 独立传输仍靠 IPC 门禁 |
 | 代码签名/SmartScreen | **P3 流程+脚本+可选 CI** | `scripts/sign-windows.ps1`、`docs/code-signing.md`、release.yml 可选签名步骤；证书 secret 未配置 |

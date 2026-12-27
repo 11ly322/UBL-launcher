@@ -10,59 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  connector:
-    name: Build Rust connector
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - name: Checkout launcher
-        uses: actions/checkout@v4
-
-      - name: Checkout connector reference
-        uses: actions/checkout@v4
-        with:
-          repository: Qomicex-Public/qomicex-connector-rust
-          ref: c43421925a6711baf4dcef36d234abe31bed2a43
-          path: qomicex
-
-      - name: Apply packet-free no-TUN patch
-        shell: pwsh
-        run: git -C qomicex apply --ignore-whitespace "${{ github.workspace }}\native\qomicex-no-packet.patch"
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install protoc and 7zip
-        shell: pwsh
-        run: |
-          choco install protoc 7zip --no-progress -y
-          $protoc = (Get-Command protoc).Source
-          "PROTOC=$protoc" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-      - name: Prepare connector environment
-        shell: pwsh
-        working-directory: qomicex
-        run: |
-          @"
-          [net]
-          git-fetch-with-cli = true
-          "@ | Set-Content .cargo/config.toml -Encoding ascii
-
-      - name: Build connector CLI
-        working-directory: qomicex
-        run: cargo build -p qomicex-connector-cli --release
-
-      - name: Upload connector binary
-        uses: actions/upload-artifact@v4
-        with:
-          name: qomicex-connector
-          path: qomicex/target/release/qomicex-connector-cli.exe
-          if-no-files-found: error
-          retention-days: 7
-
   build:
     name: Windows portable build
-    needs: connector
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
@@ -70,12 +19,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Download connector binary
-        uses: actions/download-artifact@v4
-        with:
-          name: qomicex-connector
-          path: resources/bin
 
       - name: Install Rust for core sidecar
         uses: dtolnay/rust-toolchain@stable
